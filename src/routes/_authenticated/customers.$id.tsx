@@ -1,22 +1,34 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, MessageSquare, Plus } from "lucide-react";
-import { STATUS_LABELS } from "@/lib/order-status";
-import { NewOrderDialog } from "@/components/NewOrderDialog";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { ArrowLeft, Edit, Mail, MapPin, MessageSquare, Phone, Plus } from "lucide-react";
+import { toast } from "sonner";
+import { CustomerDialog } from "@/components/CustomerDialog";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { supabase } from "@/integrations/supabase/client";
+import { NewOrderDialog } from "@/components/NewOrderDialog";
+import { formatCustomerAddress, type CustomerFormValues } from "@/lib/customer";
+import { STATUS_LABELS } from "@/lib/order-status";
 
 export const Route = createFileRoute("/_authenticated/customers/$id")({
-  head: () => ({ meta: [{ title: "Cliente - GestãoPro" }] }),
+  head: () => ({ meta: [{ title: "Cliente - GestaoPro" }] }),
   component: CustomerDetail,
 });
 
+function formatCurrency(value: number | string) {
+  return Number(value).toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  });
+}
+
 function CustomerDetail() {
   const { id } = Route.useParams();
+  const qc = useQueryClient();
   const [orderOpen, setOrderOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
 
   const { data: customer } = useQuery({
     queryKey: ["customer", id],
@@ -40,53 +52,148 @@ function CustomerDetail() {
     },
   });
 
+  async function handleUpdate(values: CustomerFormValues) {
+    const { error } = await supabase.from("customers").update(values).eq("id", id);
+    if (error) {
+      toast.error(error.message);
+      return false;
+    }
+
+    toast.success("Cliente atualizado");
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ["customer", id] }),
+      qc.invalidateQueries({ queryKey: ["customers"] }),
+    ]);
+    return true;
+  }
+
   if (!customer) return <div className="p-8">Carregando...</div>;
 
+  const address = formatCustomerAddress(customer);
+  const totalPurchased = (orders ?? []).reduce((sum, order) => sum + Number(order.total), 0);
+
   return (
-    <div className="p-8 space-y-6 max-w-4xl">
-      <Link to="/customers" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4 mr-1" /> Voltar
+    <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6 lg:p-8">
+      <Link
+        to="/customers"
+        className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="mr-1 size-4" />
+        Voltar
       </Link>
-      <div className="flex items-start justify-between">
-        <div>
-          <h1 className="text-3xl font-semibold">{customer.name}</h1>
-          <p className="text-muted-foreground">{customer.phone || "Sem telefone"} {customer.email && `• ${customer.email}`}</p>
-          {customer.notes && <p className="mt-2 text-sm">{customer.notes}</p>}
+
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="min-w-0">
+          <h1 className="break-words text-2xl font-semibold sm:text-3xl">{customer.name}</h1>
+          <div className="mt-2 flex flex-col gap-1 text-sm text-muted-foreground sm:flex-row sm:flex-wrap sm:gap-4">
+            <span className="inline-flex items-center gap-1">
+              <Phone className="size-4" />
+              {customer.phone || "Sem telefone"}
+            </span>
+            {customer.email && (
+              <span className="inline-flex items-center gap-1">
+                <Mail className="size-4" />
+                {customer.email}
+              </span>
+            )}
+          </div>
+          {customer.notes && <p className="mt-3 max-w-3xl text-sm">{customer.notes}</p>}
         </div>
-        <div className="flex gap-2">
+
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button variant="outline" onClick={() => setEditOpen(true)}>
+            <Edit className="mr-1 size-4" />
+            Editar cliente
+          </Button>
           {customer.phone && (
             <Button variant="outline" asChild>
-              <Link to="/chat" search={{ phone: customer.phone }}><MessageSquare className="size-4 mr-1" /> Abrir chat</Link>
+              <Link to="/chat" search={{ phone: customer.phone }}>
+                <MessageSquare className="mr-1 size-4" />
+                Abrir chat
+              </Link>
             </Button>
           )}
-          <Button onClick={() => setOrderOpen(true)}><Plus className="size-4 mr-1" /> Novo pedido</Button>
+          <Button onClick={() => setOrderOpen(true)}>
+            <Plus className="mr-1 size-4" />
+            Novo pedido
+          </Button>
         </div>
       </div>
 
+      <div className="grid gap-4 lg:grid-cols-[1fr_280px]">
+        <Card className="p-5">
+          <div className="mb-3 flex items-center gap-2">
+            <MapPin className="size-4 text-muted-foreground" />
+            <h2 className="font-semibold">Endereco</h2>
+          </div>
+          {address ? (
+            <p className="break-words text-sm text-muted-foreground">{address}</p>
+          ) : (
+            <p className="text-sm text-muted-foreground">Nenhum endereco cadastrado.</p>
+          )}
+        </Card>
+
+        <Card className="p-5">
+          <h2 className="font-semibold">Resumo de compras</h2>
+          <p className="mt-3 text-2xl font-semibold">{formatCurrency(totalPurchased)}</p>
+          <p className="text-sm text-muted-foreground">
+            {(orders ?? []).length} pedido{(orders ?? []).length === 1 ? "" : "s"} registrado
+            {(orders ?? []).length === 1 ? "" : "s"}
+          </p>
+        </Card>
+      </div>
+
       <Card className="p-5">
-        <h2 className="font-semibold mb-4">Histórico de pedidos</h2>
+        <h2 className="mb-4 font-semibold">Historico de compras</h2>
         <div className="space-y-2">
-          {(orders ?? []).length === 0 && <p className="text-sm text-muted-foreground">Nenhum pedido ainda.</p>}
-          {orders?.map((o) => (
-            <div key={o.id} className="border rounded-md p-3">
-              <div className="flex items-center justify-between mb-2">
-                <div className="text-sm text-muted-foreground">#{o.id.slice(0, 8)} • {new Date(o.created_at).toLocaleString("pt-BR")}</div>
+          {(orders ?? []).length === 0 && (
+            <p className="text-sm text-muted-foreground">Nenhum pedido ainda.</p>
+          )}
+          {orders?.map((order) => (
+            <div key={order.id} className="rounded-md border p-3">
+              <div className="mb-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div className="text-sm text-muted-foreground">
+                  #{order.id.slice(0, 8)} | {new Date(order.created_at).toLocaleString("pt-BR")}
+                </div>
                 <div className="flex items-center gap-3">
-                  <Badge variant="secondary">{STATUS_LABELS[o.status]}</Badge>
-                  <span className="font-semibold">R$ {Number(o.total).toFixed(2)}</span>
+                  <Badge variant="secondary">{STATUS_LABELS[order.status]}</Badge>
+                  <span className="font-semibold">{formatCurrency(order.total)}</span>
                 </div>
               </div>
-              <ul className="text-sm text-muted-foreground space-y-0.5">
-                {o.order_items?.map((it: { quantity: number; unit_price: number; product: { name: string } | null }, i: number) => (
-                  <li key={i}>{it.quantity}× {it.product?.name ?? "?"} — R$ {Number(it.unit_price).toFixed(2)}</li>
-                ))}
+              <ul className="space-y-0.5 text-sm text-muted-foreground">
+                {order.order_items?.map(
+                  (
+                    item: {
+                      quantity: number;
+                      unit_price: number;
+                      product: { name: string } | null;
+                    },
+                    index: number,
+                  ) => (
+                    <li key={index}>
+                      {item.quantity}x {item.product?.name ?? "Produto"} -{" "}
+                      {formatCurrency(item.unit_price)}
+                    </li>
+                  ),
+                )}
               </ul>
             </div>
           ))}
         </div>
       </Card>
 
-      <NewOrderDialog open={orderOpen} onOpenChange={setOrderOpen} customerId={customer.id} onCreated={() => refetch()} />
+      <CustomerDialog
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        customer={customer}
+        onSubmit={handleUpdate}
+      />
+      <NewOrderDialog
+        open={orderOpen}
+        onOpenChange={setOrderOpen}
+        customerId={customer.id}
+        onCreated={() => refetch()}
+      />
     </div>
   );
 }

@@ -1,0 +1,25 @@
+import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
+
+export type AppRole = Database["public"]["Enums"]["app_role"];
+
+export const ADMIN_ROLE: AppRole = "ADMIN";
+export const COLLABORATOR_ROLE: AppRole = "Colaborador";
+
+export function isAdminRole(role: AppRole | null | undefined) {
+  return role === ADMIN_ROLE;
+}
+
+export async function getCurrentUserRole(): Promise<AppRole> {
+  const { data: userData, error: userError } = await supabase.auth.getUser();
+  if (userError || !userData.user) return COLLABORATOR_ROLE;
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", userData.user.id)
+    .maybeSingle();
+
+  if (error || !data?.role) return COLLABORATOR_ROLE;
+  return data.role;
+}
