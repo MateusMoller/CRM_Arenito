@@ -9,20 +9,19 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { NewOrderDialog } from "@/components/NewOrderDialog";
-import { formatCustomerAddress, type CustomerFormValues } from "@/lib/customer";
+import {
+  formatCurrency,
+  formatCustomerAddress,
+  formatFreightEstimate,
+  getCustomerSaveErrorMessage,
+  type CustomerFormValues,
+} from "@/lib/customer";
 import { STATUS_LABELS } from "@/lib/order-status";
 
-export const Route = createFileRoute("/_authenticated/customers/$id")({
+export const Route = createFileRoute("/_authenticated/customers_/$id")({
   head: () => ({ meta: [{ title: "Cliente - GestaoPro" }] }),
   component: CustomerDetail,
 });
-
-function formatCurrency(value: number | string) {
-  return Number(value).toLocaleString("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  });
-}
 
 function CustomerDetail() {
   const { id } = Route.useParams();
@@ -55,7 +54,7 @@ function CustomerDetail() {
   async function handleUpdate(values: CustomerFormValues) {
     const { error } = await supabase.from("customers").update(values).eq("id", id);
     if (error) {
-      toast.error(error.message);
+      toast.error(getCustomerSaveErrorMessage(error.message));
       return false;
     }
 
@@ -120,7 +119,7 @@ function CustomerDetail() {
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_280px]">
+      <div className="grid gap-4 lg:grid-cols-3">
         <Card className="p-5">
           <div className="mb-3 flex items-center gap-2">
             <MapPin className="size-4 text-muted-foreground" />
@@ -130,6 +129,25 @@ function CustomerDetail() {
             <p className="break-words text-sm text-muted-foreground">{address}</p>
           ) : (
             <p className="text-sm text-muted-foreground">Nenhum endereco cadastrado.</p>
+          )}
+        </Card>
+
+        <Card className="p-5">
+          <h2 className="font-semibold">Frete estimado</h2>
+          <p className="mt-3 text-2xl font-semibold">
+            {formatFreightEstimate(customer.freight_estimate)}
+          </p>
+          {customer.freight_notes ? (
+            <p className="mt-2 text-sm text-muted-foreground">{customer.freight_notes}</p>
+          ) : (
+            <p className="mt-2 text-sm text-muted-foreground">
+              Nenhuma observacao de frete cadastrada.
+            </p>
+          )}
+          {customer.freight_updated_at && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Atualizado em {new Date(customer.freight_updated_at).toLocaleString("pt-BR")}
+            </p>
           )}
         </Card>
 

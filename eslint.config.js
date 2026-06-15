@@ -13,6 +13,7 @@ export default tseslint.config(
       "build",
       "coverage",
       ".output",
+      ".vercel",
       ".vinxi",
       ".tanstack",
       "src/routeTree.gen.ts",

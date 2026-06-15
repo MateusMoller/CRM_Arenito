@@ -5,11 +5,21 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Trash2, Plus } from "lucide-react";
 import { toast } from "sonner";
 
-interface Line { product_id: string; quantity: number; unit_price: number }
+interface Line {
+  product_id: string;
+  quantity: number;
+  unit_price: number;
+}
 
 export function NewOrderDialog({
   open,
@@ -45,11 +55,15 @@ export function NewOrderDialog({
     enabled: !customerId,
   });
 
-  function addLine() { setLines([...lines, { product_id: "", quantity: 1, unit_price: 0 }]); }
+  function addLine() {
+    setLines([...lines, { product_id: "", quantity: 1, unit_price: 0 }]);
+  }
   function updateLine(i: number, patch: Partial<Line>) {
     setLines(lines.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
   }
-  function removeLine(i: number) { setLines(lines.filter((_, idx) => idx !== i)); }
+  function removeLine(i: number) {
+    setLines(lines.filter((_, idx) => idx !== i));
+  }
 
   function onProductChange(i: number, productId: string) {
     const p = products?.find((x) => x.id === productId);
@@ -64,7 +78,9 @@ export function NewOrderDialog({
 
     setSaving(true);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       const { data: order, error } = await supabase
         .from("orders")
         .insert({ customer_id: cust, notes: notes || null, created_by: user?.id ?? null })
@@ -96,15 +112,23 @@ export function NewOrderDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl">
-        <DialogHeader><DialogTitle>Novo pedido</DialogTitle></DialogHeader>
+        <DialogHeader>
+          <DialogTitle>Novo pedido</DialogTitle>
+        </DialogHeader>
         <div className="space-y-4">
           {!customerId && (
             <div className="space-y-2">
               <Label>Cliente</Label>
               <Select value={selectedCustomer} onValueChange={setSelectedCustomer}>
-                <SelectTrigger><SelectValue placeholder="Selecionar cliente" /></SelectTrigger>
+                <SelectTrigger>
+                  <SelectValue placeholder="Selecionar cliente" />
+                </SelectTrigger>
                 <SelectContent>
-                  {customers?.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                  {customers?.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.name}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -112,7 +136,9 @@ export function NewOrderDialog({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <Label>Itens</Label>
-              <Button type="button" size="sm" variant="outline" onClick={addLine}><Plus className="size-3 mr-1" /> Adicionar</Button>
+              <Button type="button" size="sm" variant="outline" onClick={addLine}>
+                <Plus className="size-3 mr-1" /> Adicionar
+              </Button>
             </div>
             <div className="space-y-2">
               {lines.map((l, i) => {
@@ -122,10 +148,16 @@ export function NewOrderDialog({
                   <div key={i} className="flex gap-2 items-end">
                     <div className="flex-1">
                       <Select value={l.product_id} onValueChange={(v) => onProductChange(i, v)}>
-                        <SelectTrigger><SelectValue placeholder="Produto" /></SelectTrigger>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Produto" />
+                        </SelectTrigger>
                         <SelectContent>
                           {products?.map((p) => (
-                            <SelectItem key={p.id} value={p.id} disabled={(p.stock_qty - p.reserved_qty) <= 0}>
+                            <SelectItem
+                              key={p.id}
+                              value={p.id}
+                              disabled={p.stock_qty - p.reserved_qty <= 0}
+                            >
                               {p.name} (disp: {p.stock_qty - p.reserved_qty})
                             </SelectItem>
                           ))}
@@ -133,12 +165,25 @@ export function NewOrderDialog({
                       </Select>
                     </div>
                     <div className="w-20">
-                      <Input type="number" min={1} max={avail || undefined} value={l.quantity} onChange={(e) => updateLine(i, { quantity: Number(e.target.value) })} />
+                      <Input
+                        type="number"
+                        min={1}
+                        max={avail || undefined}
+                        value={l.quantity}
+                        onChange={(e) => updateLine(i, { quantity: Number(e.target.value) })}
+                      />
                     </div>
                     <div className="w-28">
-                      <Input type="number" step="0.01" value={l.unit_price} onChange={(e) => updateLine(i, { unit_price: Number(e.target.value) })} />
+                      <Input
+                        type="number"
+                        step="0.01"
+                        value={l.unit_price}
+                        onChange={(e) => updateLine(i, { unit_price: Number(e.target.value) })}
+                      />
                     </div>
-                    <Button type="button" size="icon" variant="ghost" onClick={() => removeLine(i)}><Trash2 className="size-4" /></Button>
+                    <Button type="button" size="icon" variant="ghost" onClick={() => removeLine(i)}>
+                      <Trash2 className="size-4" />
+                    </Button>
                   </div>
                 );
               })}
@@ -151,7 +196,9 @@ export function NewOrderDialog({
           </div>
           <div className="flex items-center justify-between pt-2 border-t">
             <span className="text-lg font-semibold">Total: R$ {total.toFixed(2)}</span>
-            <Button onClick={submit} disabled={saving}>{saving ? "Salvando..." : "Criar pedido"}</Button>
+            <Button onClick={submit} disabled={saving}>
+              {saving ? "Salvando..." : "Criar pedido"}
+            </Button>
           </div>
         </div>
       </DialogContent>

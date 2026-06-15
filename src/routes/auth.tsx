@@ -54,18 +54,35 @@ function AuthPage() {
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <Card className="w-full max-w-md p-8 space-y-6">
         <div className="flex flex-col items-center gap-2">
-          <div className="rounded-full bg-primary/10 p-3"><Package2 className="size-6 text-primary" /></div>
+          <div className="rounded-full bg-primary/10 p-3">
+            <Package2 className="size-6 text-primary" />
+          </div>
           <h1 className="text-2xl font-semibold">GestãoPro</h1>
-          <p className="text-sm text-muted-foreground">Clientes, pedidos e estoque em um só lugar</p>
+          <p className="text-sm text-muted-foreground">
+            Clientes, pedidos e estoque em um só lugar
+          </p>
         </div>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="email">E-mail</Label>
-            <Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            <Input
+              id="email"
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
           </div>
           <div className="space-y-2">
             <Label htmlFor="password">Senha</Label>
-            <Input id="password" type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} />
+            <Input
+              id="password"
+              type="password"
+              required
+              minLength={6}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
           </div>
           <Button type="submit" className="w-full" disabled={loading}>
             {loading ? "Carregando..." : mode === "signin" ? "Entrar" : "Criar conta"}

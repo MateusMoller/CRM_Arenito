@@ -5,7 +5,13 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { formatCustomerAddress, type CustomerFormValues, type CustomerRow } from "@/lib/customer";
+import {
+  formatCustomerAddress,
+  hasAddressContext,
+  normalizeFreightEstimate,
+  type CustomerFormValues,
+  type CustomerRow,
+} from "@/lib/customer";
 
 type CustomerDialogProps = {
   open: boolean;
@@ -25,6 +31,8 @@ type CustomerFormState = {
   address_city: string;
   address_state: string;
   address_postal_code: string;
+  freight_estimate: string;
+  freight_notes: string;
   notes: string;
 };
 
@@ -39,6 +47,8 @@ const emptyForm: CustomerFormState = {
   address_city: "",
   address_state: "",
   address_postal_code: "",
+  freight_estimate: "",
+  freight_notes: "",
   notes: "",
 };
 
@@ -51,6 +61,7 @@ export function CustomerDialog({ open, onOpenChange, customer, onSubmit }: Custo
   const editing = Boolean(customer);
   const [form, setForm] = useState<CustomerFormState>(emptyForm);
   const [nameError, setNameError] = useState("");
+  const [freightError, setFreightError] = useState("");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -66,9 +77,12 @@ export function CustomerDialog({ open, onOpenChange, customer, onSubmit }: Custo
       address_city: customer?.address_city ?? "",
       address_state: customer?.address_state ?? "",
       address_postal_code: customer?.address_postal_code ?? "",
+      freight_estimate: customer?.freight_estimate ? String(Number(customer.freight_estimate)) : "",
+      freight_notes: customer?.freight_notes ?? "",
       notes: customer?.notes ?? "",
     });
     setNameError("");
+    setFreightError("");
   }, [customer, open]);
 
   const addressPreview = useMemo(() => formatCustomerAddress(form), [form]);
@@ -81,6 +95,17 @@ export function CustomerDialog({ open, onOpenChange, customer, onSubmit }: Custo
     event.preventDefault();
     if (!form.name.trim()) {
       setNameError("Informe o nome do cliente.");
+      return;
+    }
+
+    const freightEstimate = normalizeFreightEstimate(form.freight_estimate);
+    if (Number.isNaN(freightEstimate) || (freightEstimate !== null && freightEstimate <= 0)) {
+      setFreightError("Informe um frete estimado maior que zero ou deixe o campo em branco.");
+      return;
+    }
+
+    if (freightEstimate && !hasAddressContext(form) && !form.freight_notes.trim()) {
+      setFreightError("Informe um endereco ou uma observacao para contextualizar o frete.");
       return;
     }
 
@@ -97,6 +122,8 @@ export function CustomerDialog({ open, onOpenChange, customer, onSubmit }: Custo
         address_city: clean(form.address_city),
         address_state: clean(form.address_state),
         address_postal_code: clean(form.address_postal_code),
+        freight_estimate: freightEstimate,
+        freight_notes: clean(form.freight_notes),
         notes: clean(form.notes),
       });
       if (saved) onOpenChange(false);
@@ -188,6 +215,43 @@ export function CustomerDialog({ open, onOpenChange, customer, onSubmit }: Custo
               onChange={(event) => update("address_postal_code", event.target.value)}
             />
             {addressPreview && <p className="text-xs text-muted-foreground">{addressPreview}</p>}
+          </div>
+
+          <div className="space-y-3 rounded-md border bg-muted/20 p-3">
+            <Label className="text-sm font-medium">Frete estimado</Label>
+            <div className="grid gap-3 sm:grid-cols-[180px_1fr]">
+              <div className="space-y-2">
+                <Label htmlFor="customer-freight">Valor</Label>
+                <Input
+                  id="customer-freight"
+                  inputMode="decimal"
+                  placeholder="0,00"
+                  value={form.freight_estimate}
+                  onChange={(event) => {
+                    setFreightError("");
+                    update("freight_estimate", event.target.value);
+                  }}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="customer-freight-notes">Observacao do frete</Label>
+                <Input
+                  id="customer-freight-notes"
+                  placeholder="Ex.: estimativa para entrega urbana"
+                  value={form.freight_notes}
+                  onChange={(event) => {
+                    setFreightError("");
+                    update("freight_notes", event.target.value);
+                  }}
+                />
+              </div>
+            </div>
+            {freightError && <p className="text-sm text-destructive">{freightError}</p>}
+            {form.freight_estimate && !hasAddressContext(form) && !form.freight_notes.trim() && (
+              <p className="text-xs text-muted-foreground">
+                Complete o endereco ou informe uma observacao para contextualizar o frete.
+              </p>
+            )}
           </div>
 
           <div className="space-y-2">

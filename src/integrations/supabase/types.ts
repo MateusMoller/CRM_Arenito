@@ -51,6 +51,9 @@ export type Database = {
           address_street: string | null;
           created_at: string;
           email: string | null;
+          freight_estimate: number | null;
+          freight_notes: string | null;
+          freight_updated_at: string | null;
           id: string;
           name: string;
           notes: string | null;
@@ -67,6 +70,9 @@ export type Database = {
           address_street?: string | null;
           created_at?: string;
           email?: string | null;
+          freight_estimate?: number | null;
+          freight_notes?: string | null;
+          freight_updated_at?: string | null;
           id?: string;
           name: string;
           notes?: string | null;
@@ -83,6 +89,9 @@ export type Database = {
           address_street?: string | null;
           created_at?: string;
           email?: string | null;
+          freight_estimate?: number | null;
+          freight_notes?: string | null;
+          freight_updated_at?: string | null;
           id?: string;
           name?: string;
           notes?: string | null;
