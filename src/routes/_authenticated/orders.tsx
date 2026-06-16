@@ -5,7 +5,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Plus, ChevronLeft, ChevronRight, X, Check } from "lucide-react";
-import { KANBAN_COLUMNS, STATUS_LABELS, ORDER_STATUSES, type OrderStatus } from "@/lib/order-status";
+import {
+  KANBAN_COLUMNS,
+  STATUS_LABELS,
+  ORDER_STATUSES,
+  type OrderStatus,
+} from "@/lib/order-status";
 import { NewOrderDialog } from "@/components/NewOrderDialog";
 import { toast } from "sonner";
 
@@ -52,7 +57,9 @@ function OrdersBoard() {
           <h1 className="text-3xl font-semibold tracking-tight">Pedidos</h1>
           <p className="text-muted-foreground">Acompanhamento por status</p>
         </div>
-        <Button onClick={() => setNewOpen(true)}><Plus className="size-4 mr-1" /> Novo pedido</Button>
+        <Button onClick={() => setNewOpen(true)}>
+          <Plus className="size-4 mr-1" /> Novo pedido
+        </Button>
       </div>
 
       <div className="grid grid-cols-4 gap-4 flex-1 overflow-hidden">
@@ -61,8 +68,12 @@ function OrdersBoard() {
           return (
             <div key={col} className="flex flex-col bg-muted/40 rounded-lg p-3 overflow-hidden">
               <div className="flex items-center justify-between mb-3">
-                <h3 className="font-semibold text-sm uppercase tracking-wide text-muted-foreground">{STATUS_LABELS[col]}</h3>
-                <span className="text-xs bg-background px-2 py-0.5 rounded-full">{cards.length}</span>
+                <h3 className="font-semibold text-sm uppercase tracking-wide text-muted-foreground">
+                  {STATUS_LABELS[col]}
+                </h3>
+                <span className="text-xs bg-background px-2 py-0.5 rounded-full">
+                  {cards.length}
+                </span>
               </div>
               <div className="space-y-2 overflow-y-auto flex-1">
                 {cards.map((o) => {
@@ -76,24 +87,54 @@ function OrdersBoard() {
                       </div>
                       <p className="font-medium text-sm">{o.customer?.name ?? "—"}</p>
                       <ul className="text-xs text-muted-foreground">
-                        {o.order_items?.slice(0, 3).map((it: { quantity: number; product: { name: string } | null }, i: number) => (
-                          <li key={i}>{it.quantity}× {it.product?.name}</li>
-                        ))}
-                        {(o.order_items?.length ?? 0) > 3 && <li>+{o.order_items.length - 3} itens</li>}
+                        {o.order_items
+                          ?.slice(0, 3)
+                          .map(
+                            (
+                              it: { quantity: number; product: { name: string } | null },
+                              i: number,
+                            ) => (
+                              <li key={i}>
+                                {it.quantity}× {it.product?.name}
+                              </li>
+                            ),
+                          )}
+                        {(o.order_items?.length ?? 0) > 3 && (
+                          <li>+{o.order_items.length - 3} itens</li>
+                        )}
                       </ul>
                       <div className="flex gap-1 pt-1">
-                        <Button size="icon" variant="ghost" disabled={!prev} onClick={() => prev && changeStatus(o.id, prev)}>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          disabled={!prev}
+                          onClick={() => prev && changeStatus(o.id, prev)}
+                        >
                           <ChevronLeft className="size-3" />
                         </Button>
-                        <Button size="icon" variant="ghost" disabled={!next} onClick={() => next && changeStatus(o.id, next)}>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          disabled={!next}
+                          onClick={() => next && changeStatus(o.id, next)}
+                        >
                           <ChevronRight className="size-3" />
                         </Button>
                         {o.status === "pronto" && (
-                          <Button size="sm" className="flex-1 h-7" onClick={() => changeStatus(o.id, "entregue")}>
+                          <Button
+                            size="sm"
+                            className="flex-1 h-7"
+                            onClick={() => changeStatus(o.id, "entregue")}
+                          >
                             <Check className="size-3 mr-1" /> Entregar
                           </Button>
                         )}
-                        <Button size="icon" variant="ghost" className="text-destructive" onClick={() => changeStatus(o.id, "cancelado")}>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="text-destructive"
+                          onClick={() => changeStatus(o.id, "cancelado")}
+                        >
                           <X className="size-3" />
                         </Button>
                       </div>
@@ -110,13 +151,21 @@ function OrdersBoard() {
         <div className="flex gap-4 text-sm text-muted-foreground">
           {(["entregue", "cancelado"] as OrderStatus[]).map((s) => {
             const count = (orders ?? []).filter((o) => o.status === s).length;
-            return <span key={s}>{STATUS_LABELS[s]}: <strong className="text-foreground">{count}</strong></span>;
+            return (
+              <span key={s}>
+                {STATUS_LABELS[s]}: <strong className="text-foreground">{count}</strong>
+              </span>
+            );
           })}
           <span className="ml-auto">Total: {orders?.length ?? 0}</span>
         </div>
       </Card>
 
-      <NewOrderDialog open={newOpen} onOpenChange={setNewOpen} onCreated={() => qc.invalidateQueries({ queryKey: ["orders-board"] })} />
+      <NewOrderDialog
+        open={newOpen}
+        onOpenChange={setNewOpen}
+        onCreated={() => qc.invalidateQueries({ queryKey: ["orders-board"] })}
+      />
     </div>
   );
 }

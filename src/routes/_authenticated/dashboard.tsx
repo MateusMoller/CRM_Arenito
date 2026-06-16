@@ -17,9 +17,16 @@ function Dashboard() {
         supabase.from("customers").select("id", { count: "exact", head: true }),
         supabase.from("products").select("id", { count: "exact", head: true }),
         supabase.from("orders").select("id", { count: "exact", head: true }),
-        supabase.from("orders").select("id", { count: "exact", head: true }).not("status", "in", "(entregue,cancelado)"),
+        supabase
+          .from("orders")
+          .select("id", { count: "exact", head: true })
+          .not("status", "in", "(entregue,cancelado)"),
       ]);
-      const lowStock = await supabase.from("products").select("id,name,stock_qty,reserved_qty").order("stock_qty", { ascending: true }).limit(5);
+      const lowStock = await supabase
+        .from("products")
+        .select("id,name,stock_qty,reserved_qty")
+        .order("stock_qty", { ascending: true })
+        .limit(5);
       return {
         customers: c.count ?? 0,
         products: p.count ?? 0,
@@ -33,8 +40,18 @@ function Dashboard() {
   const cards = [
     { label: "Clientes", value: stats?.customers ?? 0, icon: Users, color: "text-primary" },
     { label: "Produtos", value: stats?.products ?? 0, icon: Package, color: "text-warning" },
-    { label: "Pedidos ativos", value: stats?.active ?? 0, icon: ShoppingCart, color: "text-success" },
-    { label: "Pedidos totais", value: stats?.orders ?? 0, icon: ShoppingCart, color: "text-muted-foreground" },
+    {
+      label: "Pedidos ativos",
+      value: stats?.active ?? 0,
+      icon: ShoppingCart,
+      color: "text-success",
+    },
+    {
+      label: "Pedidos totais",
+      value: stats?.orders ?? 0,
+      icon: ShoppingCart,
+      color: "text-muted-foreground",
+    },
   ];
 
   return (
@@ -62,12 +79,19 @@ function Dashboard() {
           <h2 className="font-semibold">Estoque mais baixo</h2>
         </div>
         <div className="space-y-2">
-          {(stats?.lowStock ?? []).length === 0 && <p className="text-sm text-muted-foreground">Nenhum produto cadastrado ainda.</p>}
+          {(stats?.lowStock ?? []).length === 0 && (
+            <p className="text-sm text-muted-foreground">Nenhum produto cadastrado ainda.</p>
+          )}
           {stats?.lowStock?.map((p) => (
-            <div key={p.id} className="flex items-center justify-between py-2 border-b last:border-0">
+            <div
+              key={p.id}
+              className="flex items-center justify-between py-2 border-b last:border-0"
+            >
               <span>{p.name}</span>
               <span className="text-sm text-muted-foreground">
-                Disponível: <strong className="text-foreground">{p.stock_qty - p.reserved_qty}</strong> ({p.reserved_qty} reservado)
+                Disponível:{" "}
+                <strong className="text-foreground">{p.stock_qty - p.reserved_qty}</strong> (
+                {p.reserved_qty} reservado)
               </span>
             </div>
           ))}

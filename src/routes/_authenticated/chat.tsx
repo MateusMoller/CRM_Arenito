@@ -45,12 +45,26 @@ function Chat() {
     if (!conversations) return;
     if (phone) {
       const c = conversations.find((x) => x.phone === phone);
-      if (c) { setActiveId(c.id); return; }
+      if (c) {
+        setActiveId(c.id);
+        return;
+      }
       // Create on the fly
       (async () => {
-        const { data: cust } = await supabase.from("customers").select("id").eq("phone", phone).maybeSingle();
-        const { data } = await supabase.from("conversations").insert({ phone, customer_id: cust?.id ?? null }).select().single();
-        if (data) { setActiveId(data.id); qc.invalidateQueries({ queryKey: ["conversations"] }); }
+        const { data: cust } = await supabase
+          .from("customers")
+          .select("id")
+          .eq("phone", phone)
+          .maybeSingle();
+        const { data } = await supabase
+          .from("conversations")
+          .insert({ phone, customer_id: cust?.id ?? null })
+          .select()
+          .single();
+        if (data) {
+          setActiveId(data.id);
+          qc.invalidateQueries({ queryKey: ["conversations"] });
+        }
       })();
     } else if (!activeId && conversations[0]) {
       setActiveId(conversations[0].id);
@@ -63,7 +77,11 @@ function Chat() {
     queryKey: ["messages", activeId],
     queryFn: async () => {
       if (!activeId) return [];
-      const { data } = await supabase.from("messages").select("*").eq("conversation_id", activeId).order("created_at");
+      const { data } = await supabase
+        .from("messages")
+        .select("*")
+        .eq("conversation_id", activeId)
+        .order("created_at");
       return data ?? [];
     },
     enabled: !!activeId,
@@ -84,13 +102,18 @@ function Chat() {
       direction: "out",
       body,
     });
-    await supabase.from("conversations").update({ last_message_at: new Date().toISOString() }).eq("id", active.id);
+    await supabase
+      .from("conversations")
+      .update({ last_message_at: new Date().toISOString() })
+      .eq("id", active.id);
     qc.invalidateQueries({ queryKey: ["messages", active.id] });
 
     try {
       await sendWhatsappMessage({ data: { phone: active.phone, body } });
     } catch (e) {
-      toast.error("Não foi possível enviar via WhatsApp: " + (e instanceof Error ? e.message : "erro"));
+      toast.error(
+        "Não foi possível enviar via WhatsApp: " + (e instanceof Error ? e.message : "erro"),
+      );
     }
   }
 
@@ -98,7 +121,9 @@ function Chat() {
     <div className="h-screen flex">
       <div className="w-72 border-r bg-muted/30 flex flex-col">
         <div className="p-4 border-b">
-          <h2 className="font-semibold flex items-center gap-2"><MessageSquare className="size-4" /> Conversas</h2>
+          <h2 className="font-semibold flex items-center gap-2">
+            <MessageSquare className="size-4" /> Conversas
+          </h2>
         </div>
         <div className="flex-1 overflow-y-auto">
           {(conversations ?? []).map((c) => (
@@ -112,7 +137,9 @@ function Chat() {
             </button>
           ))}
           {conversations?.length === 0 && (
-            <p className="p-4 text-sm text-muted-foreground">Nenhuma conversa. Abra um cliente e clique em "Abrir chat".</p>
+            <p className="p-4 text-sm text-muted-foreground">
+              Nenhuma conversa. Abra um cliente e clique em "Abrir chat".
+            </p>
           )}
         </div>
       </div>
@@ -133,14 +160,28 @@ function Chat() {
             </div>
             <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-2 bg-background">
               {(messages ?? []).map((m) => (
-                <div key={m.id} className={`flex ${m.direction === "out" ? "justify-end" : "justify-start"}`}>
-                  <div className={`max-w-md px-3 py-2 rounded-lg text-sm ${m.direction === "out" ? "bg-primary text-primary-foreground" : "bg-muted"}`}>
+                <div
+                  key={m.id}
+                  className={`flex ${m.direction === "out" ? "justify-end" : "justify-start"}`}
+                >
+                  <div
+                    className={`max-w-md px-3 py-2 rounded-lg text-sm ${m.direction === "out" ? "bg-primary text-primary-foreground" : "bg-muted"}`}
+                  >
                     {m.body}
-                    <div className={`text-[10px] mt-1 opacity-70`}>{new Date(m.created_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</div>
+                    <div className={`text-[10px] mt-1 opacity-70`}>
+                      {new Date(m.created_at).toLocaleTimeString("pt-BR", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </div>
                   </div>
                 </div>
               ))}
-              {messages?.length === 0 && <p className="text-center text-sm text-muted-foreground py-8">Sem mensagens ainda.</p>}
+              {messages?.length === 0 && (
+                <p className="text-center text-sm text-muted-foreground py-8">
+                  Sem mensagens ainda.
+                </p>
+              )}
             </div>
             <div className="border-t p-3 flex gap-2">
               <Input
@@ -149,13 +190,17 @@ function Chat() {
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && send()}
               />
-              <Button onClick={send}><Send className="size-4" /></Button>
+              <Button onClick={send}>
+                <Send className="size-4" />
+              </Button>
             </div>
             <NewOrderDialog
               open={newOrderOpen}
               onOpenChange={setNewOrderOpen}
               customerId={active.customer?.id ?? null}
-              onCreated={() => toast.success("Pedido criado para " + (active.customer?.name ?? active.phone))}
+              onCreated={() =>
+                toast.success("Pedido criado para " + (active.customer?.name ?? active.phone))
+              }
             />
           </>
         ) : (

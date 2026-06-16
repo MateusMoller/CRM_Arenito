@@ -8,7 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
-import { formatCustomerAddress, type CustomerFormValues } from "@/lib/customer";
+import {
+  formatCustomerAddress,
+  getCustomerSaveErrorMessage,
+  type CustomerFormValues,
+} from "@/lib/customer";
 
 export const Route = createFileRoute("/_authenticated/customers")({
   head: () => ({ meta: [{ title: "Clientes - GestaoPro" }] }),
@@ -45,7 +49,7 @@ function Customers() {
   async function handleCreate(values: CustomerFormValues) {
     const { error } = await supabase.from("customers").insert(values);
     if (error) {
-      toast.error(error.message);
+      toast.error(getCustomerSaveErrorMessage(error.message));
       return false;
     }
 

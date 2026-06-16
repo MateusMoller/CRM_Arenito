@@ -8,6 +8,13 @@
 
 **Input**: User description: "crie uma spec, utilizando o speckit-specify para estruturar o modulo de clientes, este modulo tem como intuito fazer o cadastro e controle do cliente, com as informações cruciais, como nome, telefone, endereço histórico de pedidos, preço estimado de frete e coisas parecidas"
 
+## Clarifications
+
+### Session 2026-06-15
+
+- Q: Como o sistema deve tratar clientes com telefone/WhatsApp ja existente? -> A: Bloquear cadastro com telefone/WhatsApp ja existente e orientar o usuario a abrir o cliente existente.
+- Q: Como o sistema deve armazenar estimativas de frete do cliente? -> A: Manter a estimativa de frete como campo editavel no cadastro do cliente, representando o valor atual.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Cadastrar e manter dados do cliente (Priority: P1)
@@ -54,7 +61,7 @@ Um usuario autenticado registra uma estimativa de frete para o cliente, associad
 
 1. **Given** um cliente com endereco cadastrado, **When** o usuario informa um preco estimado de frete, **Then** esse valor fica visivel no perfil do cliente.
 2. **Given** um cliente sem endereco suficiente, **When** o usuario tenta registrar frete estimado, **Then** o sistema orienta que o endereco deve ser completado para tornar a estimativa confiavel.
-3. **Given** uma estimativa de frete desatualizada, **When** o usuario atualiza o valor ou observacao, **Then** o perfil do cliente exibe a estimativa mais recente.
+3. **Given** uma estimativa de frete desatualizada, **When** o usuario edita o campo de frete ou observacao, **Then** o perfil do cliente exibe a estimativa atualizada como valor vigente.
 
 ---
 
@@ -74,6 +81,7 @@ Um usuario autenticado busca clientes por nome, telefone, cidade, bairro ou outr
 ### Edge Cases
 
 - Cliente com nome igual ou parecido a outro deve continuar distinguivel por telefone, endereco ou observacoes.
+- Cliente com telefone/WhatsApp ja existente nao deve gerar novo cadastro; o sistema deve orientar o usuario a abrir o cliente existente.
 - Telefone ausente deve ser permitido quando o cliente ainda nao forneceu contato, mas o cadastro deve indicar claramente a falta de telefone.
 - Endereco incompleto deve ser permitido para cadastro inicial, mas deve limitar a confiabilidade da estimativa de frete.
 - Historico de pedidos cancelados, entregues ou em andamento deve permanecer visivel para contexto comercial.
@@ -87,12 +95,14 @@ Um usuario autenticado busca clientes por nome, telefone, cidade, bairro ou outr
 
 - **FR-001**: O sistema MUST oferecer um modulo de clientes acessivel somente a usuarios autenticados.
 - **FR-002**: O sistema MUST permitir cadastrar clientes com nome obrigatorio e campos opcionais de telefone, email, endereco e observacoes.
+- **FR-002a**: O sistema MUST bloquear cadastro ou atualizacao que reutilize telefone/WhatsApp ja vinculado a outro cliente, orientando o usuario a abrir o cadastro existente.
 - **FR-003**: O sistema MUST permitir editar dados cadastrais do cliente sem criar duplicatas acidentais.
 - **FR-004**: O sistema MUST exibir no perfil do cliente as informacoes principais de contato e endereco.
 - **FR-005**: O sistema MUST permitir buscar clientes por nome, telefone, email, cidade, bairro ou endereco.
 - **FR-006**: O sistema MUST exibir historico de pedidos vinculados ao cliente com data, status, itens e valores.
 - **FR-007**: O sistema MUST apresentar um resumo comercial do cliente, incluindo quantidade de pedidos e valor total comprado.
 - **FR-008**: O sistema MUST permitir registrar e atualizar preco estimado de frete do cliente.
+- **FR-008a**: O sistema MUST tratar o preco estimado de frete como campo editavel do cadastro do cliente, mantendo o valor vigente em vez de um historico de estimativas.
 - **FR-009**: O sistema MUST associar a estimativa de frete ao endereco atual ou a observacoes suficientes para indicar sua referencia.
 - **FR-010**: O sistema MUST impedir valores de frete invalidos e orientar o usuario sobre como corrigir.
 - **FR-011**: O sistema MUST permitir iniciar novo pedido a partir do perfil do cliente.
@@ -109,9 +119,9 @@ Um usuario autenticado busca clientes por nome, telefone, cidade, bairro ou outr
 - **User/Profile**: Usuario autenticado da Arenitos Moller com permissao para consultar e manter clientes conforme seu papel operacional.
 - **Customer**: Registro do cliente com nome, telefone, email, endereco, observacoes, resumo comercial e dados usados para atendimento.
 - **Customer Address**: Endereco operacional do cliente, incluindo logradouro/localidade, numero, complemento, bairro, cidade, UF e CEP.
-- **Freight Estimate**: Valor estimado de frete associado ao cliente, com referencia de endereco, data de atualizacao e observacoes comerciais.
+- **Freight Estimate**: Valor estimado de frete vigente associado ao cliente, com referencia de endereco, data de atualizacao e observacoes comerciais.
 - **Order/Order Item**: Pedido e itens vinculados ao cliente, usados para compor historico de compras, valores e contexto de atendimento.
-- **WhatsApp Contact**: Telefone usado para identificar ou iniciar relacionamento por WhatsApp sem modificar o modulo de mensagens nesta feature.
+- **WhatsApp Contact**: Telefone usado para identificar ou iniciar relacionamento por WhatsApp sem modificar o modulo de mensagens nesta feature. Quando informado, o telefone/WhatsApp deve ser unico entre clientes.
 
 ## Success Criteria *(mandatory)*
 
@@ -130,7 +140,7 @@ Um usuario autenticado busca clientes por nome, telefone, cidade, bairro ou outr
 
 - O modulo de clientes e usado internamente pela equipe da Arenitos Moller durante atendimento, orcamento e acompanhamento de pedidos.
 - Nome do cliente e obrigatorio; telefone, email, endereco e observacoes podem ser completados posteriormente.
-- O preco estimado de frete e uma informacao comercial de apoio, nao um calculo definitivo de logistica.
+- O preco estimado de frete e uma informacao comercial de apoio, nao um calculo definitivo de logistica, e deve ser mantido como campo editavel com o valor vigente.
 - O historico de pedidos e derivado dos pedidos ja vinculados ao cliente.
 - A feature nao cria uma regra automatica de calculo de frete; registra e apresenta uma estimativa informada ou atualizada pela equipe.
 - A feature nao altera fluxos de WhatsApp, producao ou estoque, apenas usa dados relacionados para contexto do cliente.
