@@ -10,6 +10,22 @@ export function isAdminRole(role: AppRole | null | undefined) {
   return role === ADMIN_ROLE;
 }
 
+export function canCreateProductionOrder(role: AppRole | null | undefined) {
+  return isAdminRole(role);
+}
+
+export function canCompleteProductionOrder(role: AppRole | null | undefined) {
+  return isAdminRole(role);
+}
+
+export function canMoveProductionStage(role: AppRole | null | undefined) {
+  return role === ADMIN_ROLE || role === COLLABORATOR_ROLE;
+}
+
+export function canAffectStock(role: AppRole | null | undefined) {
+  return isAdminRole(role);
+}
+
 export async function getCurrentUserRole(): Promise<AppRole> {
   const { data: userData, error: userError } = await supabase.auth.getUser();
   if (userError || !userData.user) return COLLABORATOR_ROLE;

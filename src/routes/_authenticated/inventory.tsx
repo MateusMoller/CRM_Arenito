@@ -35,6 +35,21 @@ function Inventory() {
     },
   });
 
+  const { data: stockMovements } = useQuery({
+    queryKey: ["stock-movements"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("stock_movements")
+        .select(
+          "id, movement_type, quantity, stock_delta, reserved_delta, created_at, product:products(name)",
+        )
+        .order("created_at", { ascending: false })
+        .limit(10);
+      if (error) throw error;
+      return data;
+    },
+  });
+
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     const { error } = await supabase.from("products").insert(form);
@@ -155,6 +170,30 @@ function Inventory() {
           <p className="text-muted-foreground">Nenhum produto cadastrado.</p>
         )}
       </div>
+
+      <Card className="p-5">
+        <h2 className="mb-3 font-semibold">Movimentos de estoque</h2>
+        <div className="space-y-2">
+          {(stockMovements ?? []).length === 0 && (
+            <p className="text-sm text-muted-foreground">Nenhum movimento registrado.</p>
+          )}
+          {stockMovements?.map((movement) => (
+            <div
+              key={movement.id}
+              className="flex flex-col gap-1 border-b py-2 text-sm last:border-0 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <span>
+                {movement.product?.name ?? "Produto"} - {movement.movement_type}
+              </span>
+              <span className="text-muted-foreground">
+                Qtd: {movement.quantity} | Estoque {movement.stock_delta >= 0 ? "+" : ""}
+                {movement.stock_delta} | Reservado {movement.reserved_delta >= 0 ? "+" : ""}
+                {movement.reserved_delta}
+              </span>
+            </div>
+          ))}
+        </div>
+      </Card>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+﻿export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type Database = {
   // Allows to automatically instantiate createClient with right options
@@ -135,27 +135,6 @@ export type Database = {
           },
         ];
       };
-      profiles: {
-        Row: {
-          created_at: string;
-          id: string;
-          role: Database["public"]["Enums"]["app_role"];
-          updated_at: string;
-        };
-        Insert: {
-          created_at?: string;
-          id: string;
-          role?: Database["public"]["Enums"]["app_role"];
-          updated_at?: string;
-        };
-        Update: {
-          created_at?: string;
-          id?: string;
-          role?: Database["public"]["Enums"]["app_role"];
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
       order_items: {
         Row: {
           created_at: string;
@@ -239,6 +218,173 @@ export type Database = {
           },
         ];
       };
+      production_events: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          event_type: Database["public"]["Enums"]["production_event_type"];
+          from_value: string | null;
+          id: string;
+          notes: string | null;
+          production_order_id: string;
+          quantity: number | null;
+          reservation_id: string | null;
+          to_value: string | null;
+        };
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          event_type: Database["public"]["Enums"]["production_event_type"];
+          from_value?: string | null;
+          id?: string;
+          notes?: string | null;
+          production_order_id: string;
+          quantity?: number | null;
+          reservation_id?: string | null;
+          to_value?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          event_type?: Database["public"]["Enums"]["production_event_type"];
+          from_value?: string | null;
+          id?: string;
+          notes?: string | null;
+          production_order_id?: string;
+          quantity?: number | null;
+          reservation_id?: string | null;
+          to_value?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "production_events_production_order_id_fkey";
+            columns: ["production_order_id"];
+            isOneToOne: false;
+            referencedRelation: "production_orders";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "production_events_reservation_id_fkey";
+            columns: ["reservation_id"];
+            isOneToOne: false;
+            referencedRelation: "production_reservations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      production_orders: {
+        Row: {
+          allocated_customer_qty: number;
+          completed_at: string | null;
+          completed_by: string | null;
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          notes: string | null;
+          planned_qty: number;
+          produced_qty: number | null;
+          product_id: string;
+          stage: Database["public"]["Enums"]["production_stage"];
+          status: Database["public"]["Enums"]["production_status"];
+          surplus_qty: number;
+          updated_at: string;
+        };
+        Insert: {
+          allocated_customer_qty?: number;
+          completed_at?: string | null;
+          completed_by?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          notes?: string | null;
+          planned_qty: number;
+          produced_qty?: number | null;
+          product_id: string;
+          stage?: Database["public"]["Enums"]["production_stage"];
+          status?: Database["public"]["Enums"]["production_status"];
+          surplus_qty?: number;
+          updated_at?: string;
+        };
+        Update: {
+          allocated_customer_qty?: number;
+          completed_at?: string | null;
+          completed_by?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          notes?: string | null;
+          planned_qty?: number;
+          produced_qty?: number | null;
+          product_id?: string;
+          stage?: Database["public"]["Enums"]["production_stage"];
+          status?: Database["public"]["Enums"]["production_status"];
+          surplus_qty?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "production_orders_product_id_fkey";
+            columns: ["product_id"];
+            isOneToOne: false;
+            referencedRelation: "products";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      production_reservations: {
+        Row: {
+          allocated_qty: number;
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          order_item_id: string;
+          pending_qty: number;
+          production_order_id: string;
+          quantity: number;
+          status: Database["public"]["Enums"]["production_reservation_status"];
+          updated_at: string;
+        };
+        Insert: {
+          allocated_qty?: number;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          order_item_id: string;
+          pending_qty?: number;
+          production_order_id: string;
+          quantity: number;
+          status?: Database["public"]["Enums"]["production_reservation_status"];
+          updated_at?: string;
+        };
+        Update: {
+          allocated_qty?: number;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          order_item_id?: string;
+          pending_qty?: number;
+          production_order_id?: string;
+          quantity?: number;
+          status?: Database["public"]["Enums"]["production_reservation_status"];
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "production_reservations_order_item_id_fkey";
+            columns: ["order_item_id"];
+            isOneToOne: false;
+            referencedRelation: "order_items";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "production_reservations_production_order_id_fkey";
+            columns: ["production_order_id"];
+            isOneToOne: false;
+            referencedRelation: "production_orders";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       products: {
         Row: {
           active: boolean;
@@ -289,6 +435,101 @@ export type Database = {
           },
         ];
       };
+      profiles: {
+        Row: {
+          created_at: string;
+          id: string;
+          role: Database["public"]["Enums"]["app_role"];
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          id: string;
+          role?: Database["public"]["Enums"]["app_role"];
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          role?: Database["public"]["Enums"]["app_role"];
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      stock_movements: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          movement_type: Database["public"]["Enums"]["stock_movement_type"];
+          notes: string | null;
+          order_id: string | null;
+          order_item_id: string | null;
+          product_id: string;
+          production_order_id: string | null;
+          quantity: number;
+          reserved_delta: number;
+          stock_delta: number;
+        };
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          movement_type: Database["public"]["Enums"]["stock_movement_type"];
+          notes?: string | null;
+          order_id?: string | null;
+          order_item_id?: string | null;
+          product_id: string;
+          production_order_id?: string | null;
+          quantity: number;
+          reserved_delta?: number;
+          stock_delta?: number;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          movement_type?: Database["public"]["Enums"]["stock_movement_type"];
+          notes?: string | null;
+          order_id?: string | null;
+          order_item_id?: string | null;
+          product_id?: string;
+          production_order_id?: string | null;
+          quantity?: number;
+          reserved_delta?: number;
+          stock_delta?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "stock_movements_order_id_fkey";
+            columns: ["order_id"];
+            isOneToOne: false;
+            referencedRelation: "orders";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "stock_movements_order_item_id_fkey";
+            columns: ["order_item_id"];
+            isOneToOne: false;
+            referencedRelation: "order_items";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "stock_movements_product_id_fkey";
+            columns: ["product_id"];
+            isOneToOne: false;
+            referencedRelation: "products";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "stock_movements_production_order_id_fkey";
+            columns: ["production_order_id"];
+            isOneToOne: false;
+            referencedRelation: "production_orders";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       unit_measures: {
         Row: {
           active: boolean;
@@ -329,6 +570,34 @@ export type Database = {
     Enums: {
       app_role: "ADMIN" | "Colaborador";
       order_status: "em_espera" | "preparando" | "produzindo" | "pronto" | "entregue" | "cancelado";
+      production_event_type:
+        | "created"
+        | "reserved"
+        | "stage_changed"
+        | "completed"
+        | "surplus_added"
+        | "ready_for_delivery"
+        | "partial_fulfillment"
+        | "fulfilled"
+        | "released"
+        | "cancelled"
+        | "adjusted";
+      production_reservation_status:
+        | "reserved"
+        | "ready_for_delivery"
+        | "partially_fulfilled"
+        | "fulfilled"
+        | "released"
+        | "cancelled";
+      production_stage: "planejado" | "em_producao" | "acabamento" | "pronto";
+      production_status: "draft" | "scheduled" | "in_progress" | "completed" | "cancelled";
+      stock_movement_type:
+        | "production_surplus_in"
+        | "stock_replenishment_in"
+        | "customer_fulfillment_out"
+        | "reservation_release"
+        | "partial_fulfillment"
+        | "manual_adjustment";
     };
     CompositeTypes: {
       [_ in never]: never;
@@ -456,6 +725,37 @@ export const Constants = {
     Enums: {
       app_role: ["ADMIN", "Colaborador"],
       order_status: ["em_espera", "preparando", "produzindo", "pronto", "entregue", "cancelado"],
+      production_event_type: [
+        "created",
+        "reserved",
+        "stage_changed",
+        "completed",
+        "surplus_added",
+        "ready_for_delivery",
+        "partial_fulfillment",
+        "fulfilled",
+        "released",
+        "cancelled",
+        "adjusted",
+      ],
+      production_reservation_status: [
+        "reserved",
+        "ready_for_delivery",
+        "partially_fulfilled",
+        "fulfilled",
+        "released",
+        "cancelled",
+      ],
+      production_stage: ["planejado", "em_producao", "acabamento", "pronto"],
+      production_status: ["draft", "scheduled", "in_progress", "completed", "cancelled"],
+      stock_movement_type: [
+        "production_surplus_in",
+        "stock_replenishment_in",
+        "customer_fulfillment_out",
+        "reservation_release",
+        "partial_fulfillment",
+        "manual_adjustment",
+      ],
     },
   },
 } as const;

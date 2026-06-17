@@ -43,7 +43,9 @@ function CustomerDetail() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("orders")
-        .select("*, order_items(quantity, unit_price, product:products(name))")
+        .select(
+          "*, order_items(quantity, unit_price, product:products(name), production_reservations(quantity, allocated_qty, pending_qty, status, production_order:production_orders(id, stage, status)))",
+        )
         .eq("customer_id", id)
         .order("created_at", { ascending: false });
       if (error) throw error;
@@ -185,14 +187,35 @@ function CustomerDetail() {
                       quantity: number;
                       unit_price: number;
                       product: { name: string } | null;
+                      production_reservations?: Array<{
+                        quantity: number;
+                        allocated_qty: number;
+                        pending_qty: number;
+                        status: string;
+                        production_order?: { id: string; stage: string; status: string } | null;
+                      }>;
                     },
                     index: number,
-                  ) => (
-                    <li key={index}>
-                      {item.quantity}x {item.product?.name ?? "Produto"} -{" "}
-                      {formatCurrency(item.unit_price)}
-                    </li>
-                  ),
+                  ) => {
+                    const reservation = item.production_reservations?.[0];
+                    return (
+                      <li key={index}>
+                        {item.quantity}x {item.product?.name ?? "Produto"} -{" "}
+                        {formatCurrency(item.unit_price)}
+                        {reservation ? (
+                          <span className="block text-xs text-primary">
+                            Producao #{reservation.production_order?.id.slice(0, 6)} | etapa{" "}
+                            {reservation.production_order?.stage} | pronto{" "}
+                            {reservation.allocated_qty} | pendente {reservation.pending_qty}
+                          </span>
+                        ) : (
+                          <span className="block text-xs text-warning">
+                            Pendente de producao/reserva
+                          </span>
+                        )}
+                      </li>
+                    );
+                  },
                 )}
               </ul>
             </div>

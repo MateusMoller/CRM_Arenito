@@ -153,25 +153,25 @@ export function NewOrderDialog({
                         </SelectTrigger>
                         <SelectContent>
                           {products?.map((p) => (
-                            <SelectItem
-                              key={p.id}
-                              value={p.id}
-                              disabled={p.stock_qty - p.reserved_qty <= 0}
-                            >
+                            <SelectItem key={p.id} value={p.id}>
                               {p.name} (disp: {p.stock_qty - p.reserved_qty})
                             </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
                     </div>
-                    <div className="w-20">
+                    <div className="w-24">
                       <Input
                         type="number"
                         min={1}
-                        max={avail || undefined}
                         value={l.quantity}
                         onChange={(e) => updateLine(i, { quantity: Number(e.target.value) })}
                       />
+                      {l.product_id && l.quantity > avail && (
+                        <p className="mt-1 text-[11px] leading-tight text-warning">
+                          Demanda para producao
+                        </p>
+                      )}
                     </div>
                     <div className="w-28">
                       <Input

@@ -14,6 +14,13 @@ import {
 import { NewOrderDialog } from "@/components/NewOrderDialog";
 import { toast } from "sonner";
 
+type OrderCardItem = {
+  production_reservations?: Array<{
+    status: string;
+    production_order?: { id: string } | null;
+  }>;
+};
+
 export const Route = createFileRoute("/_authenticated/orders")({
   head: () => ({ meta: [{ title: "Pedidos - GestãoPro" }] }),
   component: OrdersBoard,
@@ -28,7 +35,9 @@ function OrdersBoard() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("orders")
-        .select("*, customer:customers(name, phone), order_items(quantity, product:products(name))")
+        .select(
+          "*, customer:customers(name, phone), order_items(id, quantity, product:products(name), production_reservations(quantity, allocated_qty, pending_qty, status, production_order:production_orders(id, stage, status)))",
+        )
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data;
@@ -103,6 +112,21 @@ function OrdersBoard() {
                           <li>+{o.order_items.length - 3} itens</li>
                         )}
                       </ul>
+                      <div className="space-y-0.5 text-[11px]">
+                        {o.order_items?.slice(0, 2).map((it: OrderCardItem, index: number) => {
+                          const reservation = it.production_reservations?.[0];
+                          return reservation ? (
+                            <p key={index} className="text-primary">
+                              Producao #{reservation.production_order?.id?.slice(0, 6)} -{" "}
+                              {reservation.status}
+                            </p>
+                          ) : (
+                            <p key={index} className="text-warning">
+                              Item pendente de producao/reserva
+                            </p>
+                          );
+                        })}
+                      </div>
                       <div className="flex gap-1 pt-1">
                         <Button
                           size="icon"

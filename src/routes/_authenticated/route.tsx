@@ -15,6 +15,7 @@ import {
   LayoutDashboard,
   LogOut,
   Tags,
+  Factory,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
@@ -33,7 +34,8 @@ const navItems = [
   { to: "/dashboard", label: "Painel", icon: LayoutDashboard },
   { to: "/customers", label: "Clientes", icon: Users },
   { to: "/catalog", label: "Catalogo", icon: Tags },
-  { to: "/orders", label: "Pedidos (Kanban)", icon: KanbanSquare },
+  { to: "/orders", label: "Pedidos", icon: KanbanSquare },
+  { to: "/production", label: "Producao", icon: Factory },
   { to: "/inventory", label: "Estoque", icon: Package },
   { to: "/chat", label: "Chat WhatsApp", icon: MessageSquare },
 ] as const;
@@ -87,7 +89,7 @@ function AuthedLayout() {
       <main className="flex-1 overflow-auto pb-16 md:pb-0">
         <Outlet />
       </main>
-      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t bg-background/95 px-1 py-1 shadow-lg backdrop-blur md:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-7 border-t bg-background/95 px-1 py-1 shadow-lg backdrop-blur md:hidden">
         {navItems.map((item) => {
           const active = location.pathname.startsWith(item.to);
           const Icon = item.icon;
