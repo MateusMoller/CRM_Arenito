@@ -565,7 +565,10 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      get_order_item_reserved_stock: {
+        Args: { p_order_item_id: string; p_quantity: number };
+        Returns: number;
+      };
     };
     Enums: {
       app_role: "ADMIN" | "Colaborador";

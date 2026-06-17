@@ -169,7 +169,7 @@ export function NewOrderDialog({
                       />
                       {l.product_id && l.quantity > avail && (
                         <p className="mt-1 text-[11px] leading-tight text-warning">
-                          Demanda para producao
+                          Reserva {Math.max(0, avail)} e produz {l.quantity - Math.max(0, avail)}
                         </p>
                       )}
                     </div>

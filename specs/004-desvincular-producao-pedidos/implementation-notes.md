@@ -14,6 +14,15 @@
 - A second `npx supabase migration list` showed `20260616183000` present in both Local and Remote migration history.
 - `npx supabase gen types --linked --lang=typescript --schema public` regenerated `src/integrations/supabase/types.ts`.
 - `npx supabase db query --linked` confirmed `production_orders`, `production_reservations`, `production_events`, and `stock_movements` exist with `relrowsecurity = true`.
+- `npx supabase db push --linked --yes` applied `20260617103000_auto_production_from_orders.sql` so the order item trigger now reserves available stock and creates an automatic production order for the missing quantity.
+
+## Order entry flow
+
+- When an order item is inserted, the database checks current available stock for the product.
+- If stock is sufficient, the requested quantity is reserved in `products.reserved_qty` and no production order is created.
+- If stock is partial, the available quantity is reserved immediately and a production order is created automatically for the missing quantity.
+- If stock is zero, the full requested quantity becomes an automatic production order reservation.
+- Manual production orders without customer reservations remain allowed; on completion, their produced quantity enters available stock.
 
 ## Authorization notes
 
