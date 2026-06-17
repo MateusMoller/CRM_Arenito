@@ -3,6 +3,7 @@ import { Card } from "@/components/ui/card";
 
 export function ProductionOrderDetails({
   reservations,
+  onOrderSelect,
 }: {
   reservations: Array<{
     id: string;
@@ -17,6 +18,7 @@ export function ProductionOrderDetails({
       } | null;
     } | null;
   }>;
+  onOrderSelect?: (orderId: string) => void;
 }) {
   if (reservations.length === 0) {
     return <p className="text-xs text-muted-foreground">Ordem para reposicao de estoque.</p>;
@@ -25,7 +27,24 @@ export function ProductionOrderDetails({
   return (
     <div className="space-y-2">
       {reservations.map((reservation) => (
-        <Card key={reservation.id} className="p-2">
+        <Card
+          key={reservation.id}
+          role={reservation.order_item?.order?.id ? "button" : undefined}
+          tabIndex={reservation.order_item?.order?.id ? 0 : undefined}
+          className="cursor-pointer p-2 transition hover:border-primary/50 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          onClick={(event) => {
+            event.stopPropagation();
+            const orderId = reservation.order_item?.order?.id;
+            if (orderId) onOrderSelect?.(orderId);
+          }}
+          onKeyDown={(event) => {
+            const orderId = reservation.order_item?.order?.id;
+            if (!orderId || (event.key !== "Enter" && event.key !== " ")) return;
+            event.preventDefault();
+            event.stopPropagation();
+            onOrderSelect?.(orderId);
+          }}
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="min-w-0 truncate text-xs">
               {reservation.order_item?.order?.customer?.name ?? "Cliente"} - #

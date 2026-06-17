@@ -12,6 +12,7 @@ import {
   type OrderStatus,
 } from "@/lib/order-status";
 import { NewOrderDialog } from "@/components/NewOrderDialog";
+import { OrderTraceDialog } from "@/components/OrderTraceDialog";
 import { toast } from "sonner";
 
 type OrderCardItem = {
@@ -29,6 +30,7 @@ export const Route = createFileRoute("/_authenticated/orders")({
 function OrdersBoard() {
   const qc = useQueryClient();
   const [newOpen, setNewOpen] = useState(false);
+  const [traceOrderId, setTraceOrderId] = useState<string | null>(null);
 
   const { data: orders } = useQuery({
     queryKey: ["orders-board"],
@@ -89,7 +91,19 @@ function OrdersBoard() {
                   const prev = moveStatus(o.status as OrderStatus, -1);
                   const next = moveStatus(o.status as OrderStatus, 1);
                   return (
-                    <Card key={o.id} className="p-3 space-y-2">
+                    <Card
+                      key={o.id}
+                      role="button"
+                      tabIndex={0}
+                      className="cursor-pointer space-y-2 p-3 transition hover:border-primary/50 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      onClick={() => setTraceOrderId(o.id)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          setTraceOrderId(o.id);
+                        }
+                      }}
+                    >
                       <div className="flex justify-between text-xs text-muted-foreground">
                         <span>#{o.id.slice(0, 6)}</span>
                         <span>R$ {Number(o.total).toFixed(2)}</span>
@@ -132,7 +146,10 @@ function OrdersBoard() {
                           size="icon"
                           variant="ghost"
                           disabled={!prev}
-                          onClick={() => prev && changeStatus(o.id, prev)}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            if (prev) void changeStatus(o.id, prev);
+                          }}
                         >
                           <ChevronLeft className="size-3" />
                         </Button>
@@ -140,7 +157,10 @@ function OrdersBoard() {
                           size="icon"
                           variant="ghost"
                           disabled={!next}
-                          onClick={() => next && changeStatus(o.id, next)}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            if (next) void changeStatus(o.id, next);
+                          }}
                         >
                           <ChevronRight className="size-3" />
                         </Button>
@@ -148,7 +168,10 @@ function OrdersBoard() {
                           <Button
                             size="sm"
                             className="flex-1 h-7"
-                            onClick={() => changeStatus(o.id, "entregue")}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              void changeStatus(o.id, "entregue");
+                            }}
                           >
                             <Check className="size-3 mr-1" /> Entregar
                           </Button>
@@ -157,7 +180,10 @@ function OrdersBoard() {
                           size="icon"
                           variant="ghost"
                           className="text-destructive"
-                          onClick={() => changeStatus(o.id, "cancelado")}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            void changeStatus(o.id, "cancelado");
+                          }}
                         >
                           <X className="size-3" />
                         </Button>
@@ -189,6 +215,11 @@ function OrdersBoard() {
         open={newOpen}
         onOpenChange={setNewOpen}
         onCreated={() => qc.invalidateQueries({ queryKey: ["orders-board"] })}
+      />
+      <OrderTraceDialog
+        open={!!traceOrderId}
+        orderId={traceOrderId}
+        onOpenChange={(open) => !open && setTraceOrderId(null)}
       />
     </div>
   );

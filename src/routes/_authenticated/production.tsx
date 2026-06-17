@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import { ProductionCompletionDialog } from "@/components/ProductionCompletionDialog";
 import { ProductionOrderDetails } from "@/components/ProductionOrderDetails";
 import { ProductionOrderDialog } from "@/components/ProductionOrderDialog";
+import { ProductionTraceDialog } from "@/components/ProductionTraceDialog";
+import { OrderTraceDialog } from "@/components/OrderTraceDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -36,6 +38,8 @@ function ProductionBoard() {
   const qc = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [completionOrder, setCompletionOrder] = useState<any | null>(null);
+  const [traceProductionOrderId, setTraceProductionOrderId] = useState<string | null>(null);
+  const [traceOrderId, setTraceOrderId] = useState<string | null>(null);
   const { data: role = "Colaborador" } = useQuery({
     queryKey: ["current-user-role"],
     queryFn: getCurrentUserRole,
@@ -141,7 +145,19 @@ function ProductionBoard() {
                       reservedQty,
                     );
                     return (
-                      <Card key={order.id} className="space-y-3 p-3">
+                      <Card
+                        key={order.id}
+                        role="button"
+                        tabIndex={0}
+                        className="cursor-pointer space-y-3 p-3 transition hover:border-primary/50 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                        onClick={() => setTraceProductionOrderId(order.id)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            setTraceProductionOrderId(order.id);
+                          }
+                        }}
+                      >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <p className="truncate text-sm font-semibold">
@@ -167,7 +183,10 @@ function ProductionBoard() {
                           </div>
                         </div>
 
-                        <ProductionOrderDetails reservations={order.reservations ?? []} />
+                        <ProductionOrderDetails
+                          reservations={order.reservations ?? []}
+                          onOrderSelect={setTraceOrderId}
+                        />
 
                         <div className="flex gap-1">
                           <Button
@@ -178,7 +197,10 @@ function ProductionBoard() {
                               !nextProductionStage(order.stage, -1) ||
                               order.status === "completed"
                             }
-                            onClick={() => move(order, -1)}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              void move(order, -1);
+                            }}
                           >
                             <ChevronLeft className="size-3" />
                           </Button>
@@ -190,7 +212,10 @@ function ProductionBoard() {
                               !nextProductionStage(order.stage, 1) ||
                               order.status === "completed"
                             }
-                            onClick={() => move(order, 1)}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              void move(order, 1);
+                            }}
                           >
                             <ChevronRight className="size-3" />
                           </Button>
@@ -198,9 +223,10 @@ function ProductionBoard() {
                             <Button
                               size="sm"
                               className="h-8 flex-1"
-                              onClick={() =>
-                                setCompletionOrder({ ...order, reserved_qty: reservedQty })
-                              }
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setCompletionOrder({ ...order, reserved_qty: reservedQty });
+                              }}
                             >
                               <CheckCircle2 className="mr-1 size-3" />
                               Concluir
@@ -229,6 +255,20 @@ function ProductionBoard() {
         onOpenChange={(open) => !open && setCompletionOrder(null)}
         productionOrder={completionOrder}
         onCompleted={() => qc.invalidateQueries({ queryKey: ["production-board"] })}
+      />
+      <ProductionTraceDialog
+        open={!!traceProductionOrderId}
+        productionOrderId={traceProductionOrderId}
+        onOpenChange={(open) => !open && setTraceProductionOrderId(null)}
+        onOrderSelect={(orderId) => {
+          setTraceProductionOrderId(null);
+          setTraceOrderId(orderId);
+        }}
+      />
+      <OrderTraceDialog
+        open={!!traceOrderId}
+        orderId={traceOrderId}
+        onOpenChange={(open) => !open && setTraceOrderId(null)}
       />
     </div>
   );
