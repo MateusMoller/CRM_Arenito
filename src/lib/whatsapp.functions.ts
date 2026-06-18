@@ -1,32 +1,75 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { sendEvolutionMedia, sendEvolutionText } from "@/lib/evolution-api";
+import { createMessageWithAttachment, updateMessageStatus } from "@/lib/whatsapp-conversations";
+import { normalizeWhatsappPhone } from "@/lib/whatsapp-format";
+import { whatsappAttachmentInputSchema } from "@/lib/whatsapp-media";
 
-const sendSchema = z.object({ phone: z.string().min(5), body: z.string().min(1) });
+const sendSchema = z.object({
+  conversationId: z.string().uuid(),
+  phone: z.string().min(5),
+  body: z.string().trim().optional().default(""),
+  messageType: z.enum(["text", "image", "audio", "document"]).default("text"),
+  attachment: whatsappAttachmentInputSchema.optional().nullable(),
+});
+
+function getProviderMessageId(result: { key?: { id?: string }; id?: string } | null | undefined) {
+  return result?.key?.id ?? result?.id ?? null;
+}
 
 export const sendWhatsappMessage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => sendSchema.parse(d))
-  .handler(async ({ data }) => {
-    const baseUrl = process.env.EVOLUTION_API_URL;
-    const apiKey = process.env.EVOLUTION_API_KEY;
-    const instance = process.env.EVOLUTION_INSTANCE;
-
-    if (!baseUrl || !apiKey || !instance) {
-      throw new Error(
-        "Integração WhatsApp não configurada. Defina EVOLUTION_API_URL, EVOLUTION_API_KEY e EVOLUTION_INSTANCE nas configurações.",
-      );
+  .validator((input: unknown) => sendSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    if (data.messageType === "text" && !data.body.trim()) {
+      throw new Error("Informe a mensagem.");
+    }
+    if (
+      data.messageType !== "text" &&
+      !data.attachment?.externalUrl &&
+      !data.attachment?.storagePath
+    ) {
+      throw new Error("Informe o anexo da mensagem.");
     }
 
-    const url = `${baseUrl.replace(/\/$/, "")}/message/sendText/${instance}`;
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", apikey: apiKey },
-      body: JSON.stringify({ number: data.phone, text: data.body }),
+    const pending = await createMessageWithAttachment({
+      conversationId: data.conversationId,
+      direction: "out",
+      body: data.body,
+      messageType: data.messageType,
+      status: "pending",
+      sentBy: context.userId,
+      attachment: data.attachment ?? null,
     });
-    if (!res.ok) {
-      const text = await res.text();
-      throw new Error(`Evolution API erro ${res.status}: ${text.slice(0, 200)}`);
+
+    try {
+      const phone = normalizeWhatsappPhone(data.phone);
+      const result =
+        data.messageType === "text"
+          ? await sendEvolutionText({ phone, body: data.body.trim() })
+          : await sendEvolutionMedia({
+              phone,
+              mediaType: data.messageType,
+              mediaUrl: data.attachment?.externalUrl || data.attachment?.storagePath || "",
+              caption: data.attachment?.caption || data.body || null,
+              fileName: data.attachment?.fileName || null,
+            });
+
+      const message = await updateMessageStatus({
+        messageId: pending.message.id,
+        status: "sent",
+        externalId: getProviderMessageId(result),
+      });
+      return { message, attachment: pending.attachment };
+    } catch (error) {
+      const failureReason =
+        error instanceof Error ? error.message : "Nao foi possivel enviar via WhatsApp.";
+      const message = await updateMessageStatus({
+        messageId: pending.message.id,
+        status: "failed",
+        failureReason,
+      });
+      throw new Error(failureReason, { cause: { message, attachment: pending.attachment } });
     }
-    return { ok: true };
   });

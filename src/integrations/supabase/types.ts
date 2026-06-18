@@ -12,23 +12,44 @@ export type Database = {
         Row: {
           created_at: string;
           customer_id: string | null;
+          display_name: string | null;
           id: string;
           last_message_at: string;
+          last_message_preview: string | null;
+          last_message_type: Database["public"]["Enums"]["whatsapp_message_type"];
+          linked_at: string | null;
+          normalized_phone: string;
           phone: string;
+          provider_chat_id: string | null;
+          unread_count: number;
         };
         Insert: {
           created_at?: string;
           customer_id?: string | null;
+          display_name?: string | null;
           id?: string;
           last_message_at?: string;
+          last_message_preview?: string | null;
+          last_message_type?: Database["public"]["Enums"]["whatsapp_message_type"];
+          linked_at?: string | null;
+          normalized_phone: string;
           phone: string;
+          provider_chat_id?: string | null;
+          unread_count?: number;
         };
         Update: {
           created_at?: string;
           customer_id?: string | null;
+          display_name?: string | null;
           id?: string;
           last_message_at?: string;
+          last_message_preview?: string | null;
+          last_message_type?: Database["public"]["Enums"]["whatsapp_message_type"];
+          linked_at?: string | null;
+          normalized_phone?: string;
           phone?: string;
+          provider_chat_id?: string | null;
+          unread_count?: number;
         };
         Relationships: [
           {
@@ -100,30 +121,101 @@ export type Database = {
         };
         Relationships: [];
       };
+      message_attachments: {
+        Row: {
+          caption: string | null;
+          created_at: string;
+          external_url: string | null;
+          file_name: string | null;
+          id: string;
+          media_type: Database["public"]["Enums"]["whatsapp_message_type"];
+          message_id: string;
+          mime_type: string | null;
+          provider_media_id: string | null;
+          size_bytes: number | null;
+          storage_path: string | null;
+        };
+        Insert: {
+          caption?: string | null;
+          created_at?: string;
+          external_url?: string | null;
+          file_name?: string | null;
+          id?: string;
+          media_type: Database["public"]["Enums"]["whatsapp_message_type"];
+          message_id: string;
+          mime_type?: string | null;
+          provider_media_id?: string | null;
+          size_bytes?: number | null;
+          storage_path?: string | null;
+        };
+        Update: {
+          caption?: string | null;
+          created_at?: string;
+          external_url?: string | null;
+          file_name?: string | null;
+          id?: string;
+          media_type?: Database["public"]["Enums"]["whatsapp_message_type"];
+          message_id?: string;
+          mime_type?: string | null;
+          provider_media_id?: string | null;
+          size_bytes?: number | null;
+          storage_path?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "message_attachments_message_id_fkey";
+            columns: ["message_id"];
+            isOneToOne: false;
+            referencedRelation: "messages";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       messages: {
         Row: {
           body: string;
           conversation_id: string;
           created_at: string;
+          delivered_at: string | null;
           direction: string;
           external_id: string | null;
+          failed_at: string | null;
+          failure_reason: string | null;
           id: string;
+          message_type: Database["public"]["Enums"]["whatsapp_message_type"];
+          provider_payload: Json | null;
+          sent_by: string | null;
+          status: Database["public"]["Enums"]["whatsapp_message_status"];
         };
         Insert: {
           body: string;
           conversation_id: string;
           created_at?: string;
+          delivered_at?: string | null;
           direction: string;
           external_id?: string | null;
+          failed_at?: string | null;
+          failure_reason?: string | null;
           id?: string;
+          message_type?: Database["public"]["Enums"]["whatsapp_message_type"];
+          provider_payload?: Json | null;
+          sent_by?: string | null;
+          status?: Database["public"]["Enums"]["whatsapp_message_status"];
         };
         Update: {
           body?: string;
           conversation_id?: string;
           created_at?: string;
+          delivered_at?: string | null;
           direction?: string;
           external_id?: string | null;
+          failed_at?: string | null;
+          failure_reason?: string | null;
           id?: string;
+          message_type?: Database["public"]["Enums"]["whatsapp_message_type"];
+          provider_payload?: Json | null;
+          sent_by?: string | null;
+          status?: Database["public"]["Enums"]["whatsapp_message_status"];
         };
         Relationships: [
           {
@@ -131,6 +223,13 @@ export type Database = {
             columns: ["conversation_id"];
             isOneToOne: false;
             referencedRelation: "conversations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "messages_sent_by_fkey";
+            columns: ["sent_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
             referencedColumns: ["id"];
           },
         ];
@@ -560,6 +659,113 @@ export type Database = {
         };
         Relationships: [];
       };
+      whatsapp_qr_attempts: {
+        Row: {
+          attempt_count: number;
+          created_at: string;
+          created_by: string | null;
+          expires_at: string | null;
+          id: string;
+          pairing_code: string | null;
+          qr_payload: string | null;
+          session_id: string;
+          status: Database["public"]["Enums"]["whatsapp_qr_attempt_status"];
+          updated_at: string;
+        };
+        Insert: {
+          attempt_count?: number;
+          created_at?: string;
+          created_by?: string | null;
+          expires_at?: string | null;
+          id?: string;
+          pairing_code?: string | null;
+          qr_payload?: string | null;
+          session_id: string;
+          status?: Database["public"]["Enums"]["whatsapp_qr_attempt_status"];
+          updated_at?: string;
+        };
+        Update: {
+          attempt_count?: number;
+          created_at?: string;
+          created_by?: string | null;
+          expires_at?: string | null;
+          id?: string;
+          pairing_code?: string | null;
+          qr_payload?: string | null;
+          session_id?: string;
+          status?: Database["public"]["Enums"]["whatsapp_qr_attempt_status"];
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_qr_attempts_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "whatsapp_qr_attempts_session_id_fkey";
+            columns: ["session_id"];
+            isOneToOne: false;
+            referencedRelation: "whatsapp_sessions";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      whatsapp_sessions: {
+        Row: {
+          connected_at: string | null;
+          created_at: string;
+          disconnected_at: string | null;
+          id: string;
+          instance_name: string;
+          last_error: string | null;
+          last_qr_at: string | null;
+          phone: string | null;
+          provider: string;
+          status: Database["public"]["Enums"]["whatsapp_session_status"];
+          updated_at: string;
+          updated_by: string | null;
+        };
+        Insert: {
+          connected_at?: string | null;
+          created_at?: string;
+          disconnected_at?: string | null;
+          id?: string;
+          instance_name: string;
+          last_error?: string | null;
+          last_qr_at?: string | null;
+          phone?: string | null;
+          provider?: string;
+          status?: Database["public"]["Enums"]["whatsapp_session_status"];
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          connected_at?: string | null;
+          created_at?: string;
+          disconnected_at?: string | null;
+          id?: string;
+          instance_name?: string;
+          last_error?: string | null;
+          last_qr_at?: string | null;
+          phone?: string | null;
+          provider?: string;
+          status?: Database["public"]["Enums"]["whatsapp_session_status"];
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_sessions_updated_by_fkey";
+            columns: ["updated_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -601,6 +807,15 @@ export type Database = {
         | "reservation_release"
         | "partial_fulfillment"
         | "manual_adjustment";
+      whatsapp_message_status: "received" | "pending" | "sent" | "failed";
+      whatsapp_message_type: "text" | "image" | "audio" | "document";
+      whatsapp_qr_attempt_status: "pending" | "scanned" | "expired" | "cancelled" | "failed";
+      whatsapp_session_status:
+        | "disconnected"
+        | "qr_pending"
+        | "connected"
+        | "reconnecting"
+        | "failed";
     };
     CompositeTypes: {
       [_ in never]: never;
@@ -758,6 +973,16 @@ export const Constants = {
         "reservation_release",
         "partial_fulfillment",
         "manual_adjustment",
+      ],
+      whatsapp_message_status: ["received", "pending", "sent", "failed"],
+      whatsapp_message_type: ["text", "image", "audio", "document"],
+      whatsapp_qr_attempt_status: ["pending", "scanned", "expired", "cancelled", "failed"],
+      whatsapp_session_status: [
+        "disconnected",
+        "qr_pending",
+        "connected",
+        "reconnecting",
+        "failed",
       ],
     },
   },

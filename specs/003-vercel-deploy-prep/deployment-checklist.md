@@ -14,7 +14,7 @@
 - **Preview URL**: Pending
 - **Validated commit/branch**: `003-vercel-deploy-prep`
 - **Deployment status**: Blocked until Vercel authentication is refreshed and project/env are confirmed
-- **Build warnings**: Local build passes with non-blocking warnings for TanStack/Radix `use client` directives, chunk size >500 kB, deprecated `inputValidator()`, and Windows builder architecture notice
+- **Build warnings**: Local build passes with non-blocking warnings for TanStack/Radix `use client` directives, chunk size >500 kB, and Windows builder architecture notice
 
 ## Required Preview Environment Variables
 
@@ -24,7 +24,11 @@
 | `SUPABASE_PUBLISHABLE_KEY` | Preview | Current connected Supabase project | Present locally in `.env`; must be configured in Vercel Preview |
 | `VITE_SUPABASE_URL` | Preview | Current connected Supabase project | Present locally in `.env`; must be configured in Vercel Preview |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Preview | Current connected Supabase project | Present locally in `.env`; must be configured in Vercel Preview |
-| `SUPABASE_SERVICE_ROLE_KEY` | Preview | Supabase service role, server-side only | Missing locally; required only for server admin webhook route `src/routes/api/public/webhooks/whatsapp.ts` |
+| `SUPABASE_SERVICE_ROLE_KEY` | Preview | Supabase service role, server-side only | Required for server admin routes/functions and WhatsApp webhook persistence; never expose to browser |
+| `EVOLUTION_API_URL` | Preview | Evolution API provider endpoint | Required server-side for WhatsApp QR/session/send actions |
+| `EVOLUTION_API_KEY` | Preview | Evolution API provider secret | Required server-side for WhatsApp QR/session/send actions; never expose to browser |
+| `EVOLUTION_INSTANCE` | Preview | Evolution API instance name | Required server-side for company WhatsApp session |
+| `WHATSAPP_WEBHOOK_SECRET` | Preview | Shared webhook secret configured in provider and app | Required server-side; invalid or missing values must return 401 before persistence |
 
 ## Forbidden Public Values
 
@@ -75,9 +79,9 @@ client-facing notes:
 ## Known Limitations
 
 - Public Preview URL could not be generated in this session because the Vercel integration token is expired (`HTTP 401 token_expired`).
-- The local `.env` does not include `SUPABASE_SERVICE_ROLE_KEY`; WhatsApp inbound webhook/server-admin flows require that variable in Vercel Preview before webhook validation.
+- WhatsApp inbound webhook/server-admin flows require `SUPABASE_SERVICE_ROLE_KEY`, `WHATSAPP_WEBHOOK_SECRET`, `EVOLUTION_API_URL`, `EVOLUTION_API_KEY`, and `EVOLUTION_INSTANCE` in Vercel Preview before QR, sending, and webhook validation can be tested end to end.
 - Lint currently reports 6 non-blocking Fast Refresh warnings in shared UI component files.
-- Build currently reports non-blocking dependency/bundle warnings, including a deprecated TanStack `inputValidator()` usage in `src/lib/whatsapp.functions.ts`.
+- Build currently reports non-blocking dependency/bundle warnings from TanStack/Radix packages and bundle size.
 
 ## Final Share Decision
 

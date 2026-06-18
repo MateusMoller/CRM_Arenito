@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { z } from "zod";
 import { ArrowLeft, Edit, Mail, MapPin, MessageSquare, Phone, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { CustomerDialog } from "@/components/CustomerDialog";
@@ -18,13 +19,19 @@ import {
 } from "@/lib/customer";
 import { STATUS_LABELS } from "@/lib/order-status";
 
+const searchSchema = z.object({
+  fromChat: z.string().optional(),
+});
+
 export const Route = createFileRoute("/_authenticated/customers_/$id")({
   head: () => ({ meta: [{ title: "Cliente - GestaoPro" }] }),
+  validateSearch: searchSchema,
   component: CustomerDetail,
 });
 
 function CustomerDetail() {
   const { id } = Route.useParams();
+  const { fromChat } = Route.useSearch();
   const qc = useQueryClient();
   const [orderOpen, setOrderOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -76,11 +83,12 @@ function CustomerDetail() {
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6 lg:p-8">
       <Link
-        to="/customers"
+        to={fromChat ? "/chat" : "/customers"}
+        search={fromChat ? ({ conversationId: fromChat } as never) : undefined}
         className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="mr-1 size-4" />
-        Voltar
+        {fromChat ? "Voltar ao chat" : "Voltar"}
       </Link>
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">

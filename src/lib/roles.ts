@@ -26,6 +26,26 @@ export function canAffectStock(role: AppRole | null | undefined) {
   return isAdminRole(role);
 }
 
+export function canManageWhatsappSession(role: AppRole | null | undefined) {
+  return isAdminRole(role);
+}
+
+export function canViewWhatsappConversations(role: AppRole | null | undefined) {
+  return role === ADMIN_ROLE || role === COLLABORATOR_ROLE;
+}
+
+export function canSendWhatsappMessages(role: AppRole | null | undefined) {
+  return role === ADMIN_ROLE || role === COLLABORATOR_ROLE;
+}
+
+export function canCreateWhatsappCustomer(role: AppRole | null | undefined) {
+  return role === ADMIN_ROLE || role === COLLABORATOR_ROLE;
+}
+
+export function canLinkWhatsappCustomer(role: AppRole | null | undefined) {
+  return role === ADMIN_ROLE || role === COLLABORATOR_ROLE;
+}
+
 export async function getCurrentUserRole(): Promise<AppRole> {
   const { data: userData, error: userError } = await supabase.auth.getUser();
   if (userError || !userData.user) return COLLABORATOR_ROLE;
