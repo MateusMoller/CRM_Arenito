@@ -20,7 +20,7 @@ function getProviderMessageId(result: { key?: { id?: string }; id?: string } | n
 
 export const sendWhatsappMessage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((input: unknown) => sendSchema.parse(input))
+  .inputValidator((input: unknown) => sendSchema.parse(input))
   .handler(async ({ data, context }) => {
     if (data.messageType === "text" && !data.body.trim()) {
       throw new Error("Informe a mensagem.");

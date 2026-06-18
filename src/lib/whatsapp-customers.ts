@@ -26,7 +26,7 @@ async function getConversation(conversationId: string) {
 
 export const findWhatsappCustomerMatches = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((input: unknown) => conversationSchema.parse(input))
+  .inputValidator((input: unknown) => conversationSchema.parse(input))
   .handler(async ({ data }) => {
     const conversation = await getConversation(data.conversationId);
     const normalized = conversation.normalized_phone ?? normalizeWhatsappPhone(conversation.phone);
@@ -41,7 +41,7 @@ export const findWhatsappCustomerMatches = createServerFn({ method: "POST" })
 
 export const createCustomerFromWhatsapp = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((input: unknown) => createSchema.parse(input))
+  .inputValidator((input: unknown) => createSchema.parse(input))
   .handler(async ({ data }) => {
     const conversation = await getConversation(data.conversationId);
     const phone = normalizeWhatsappPhone(conversation.phone);
@@ -71,7 +71,7 @@ export const createCustomerFromWhatsapp = createServerFn({ method: "POST" })
 
 export const linkWhatsappCustomer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((input: unknown) => linkSchema.parse(input))
+  .inputValidator((input: unknown) => linkSchema.parse(input))
   .handler(async ({ data }) => {
     const { data: customer, error: customerError } = await supabaseAdmin
       .from("customers")
