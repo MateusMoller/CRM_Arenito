@@ -34,6 +34,11 @@ export function WhatsappConnectionPanel({
   const canManage = canManageWhatsappSession(role);
   const qrPayload = state?.latestAttempt?.qr_payload;
   const pairingCode = state?.latestAttempt?.pairing_code;
+  const qrExpiresAt = state?.latestAttempt?.expires_at;
+  const hasValidQrAttempt =
+    Boolean(qrPayload || pairingCode) &&
+    status !== "connected" &&
+    (!qrExpiresAt || new Date(qrExpiresAt).getTime() > Date.now());
 
   async function start() {
     try {
@@ -48,7 +53,7 @@ export function WhatsappConnectionPanel({
   async function disconnect() {
     try {
       await disconnectWhatsappSession();
-      toast.success("WhatsApp desconectado");
+      toast.success("WhatsApp desconectado e historico local removido");
       onChanged();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Nao foi possivel desconectar");
@@ -99,7 +104,7 @@ export function WhatsappConnectionPanel({
         </div>
       </div>
 
-      {status === "qr_pending" && (qrPayload || pairingCode) && (
+      {hasValidQrAttempt && (
         <div className="mt-3 grid gap-3 rounded-md border bg-muted/30 p-3 sm:grid-cols-[180px_1fr]">
           <div className="grid aspect-square place-items-center rounded-md bg-background p-2">
             {qrPayload?.startsWith("data:image") ? (
@@ -123,9 +128,9 @@ export function WhatsappConnectionPanel({
             {qrPayload && !qrPayload.startsWith("data:image") && (
               <p className="mt-2 break-all font-mono text-xs text-muted-foreground">{qrPayload}</p>
             )}
-            {state?.latestAttempt?.expires_at && (
+            {qrExpiresAt && (
               <p className="mt-2 text-xs text-muted-foreground">
-                Expira em {new Date(state.latestAttempt.expires_at).toLocaleTimeString("pt-BR")}
+                Expira em {new Date(qrExpiresAt).toLocaleTimeString("pt-BR")}
               </p>
             )}
           </div>

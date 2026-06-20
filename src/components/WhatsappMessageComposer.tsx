@@ -1,7 +1,7 @@
-import { FileUp, Send } from "lucide-react";
+import { FileUp, Send, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
 export type WhatsappComposerAttachment = {
   mediaType: "image" | "audio" | "document";
@@ -55,16 +55,26 @@ export function WhatsappMessageComposer({
   }
 
   return (
-    <div className="space-y-2 border-t p-3">
+    <div className="border-t bg-background px-3 py-2">
       {attachment && (
-        <div className="flex items-center justify-between gap-2 rounded-md bg-muted px-3 py-2 text-sm">
-          <span className="min-w-0 truncate">{attachment.fileName}</span>
-          <Button variant="ghost" size="sm" onClick={() => setAttachment(null)}>
-            Remover
+        <div className="mb-2 flex items-center justify-between gap-3 rounded-md border bg-muted/60 px-3 py-2 text-sm">
+          <div className="min-w-0">
+            <p className="truncate font-medium">{attachment.fileName}</p>
+            <p className="text-xs text-muted-foreground">{attachment.mediaType}</p>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => setAttachment(null)}
+            aria-label="Remover anexo"
+          >
+            <X className="size-4" />
           </Button>
         </div>
       )}
-      <div className="flex gap-2">
+
+      <div className="flex items-end gap-2">
         <input
           ref={fileRef}
           type="file"
@@ -76,19 +86,35 @@ export function WhatsappMessageComposer({
           type="button"
           variant="outline"
           size="icon"
+          className="mb-0.5 shrink-0 rounded-full"
           disabled={disabled || sending}
           onClick={() => fileRef.current?.click()}
+          aria-label="Anexar arquivo"
         >
           <FileUp className="size-4" />
         </Button>
-        <Input
-          placeholder={disabled ? "Conecte o WhatsApp para enviar" : "Mensagem..."}
+        <Textarea
+          placeholder={disabled ? "Conecte o WhatsApp para enviar" : "Mensagem"}
           value={body}
           disabled={disabled || sending}
+          rows={1}
+          className="max-h-32 min-h-11 resize-none rounded-2xl bg-muted/60 px-4 py-3"
           onChange={(event) => setBody(event.target.value)}
-          onKeyDown={(event) => event.key === "Enter" && submit()}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey) {
+              event.preventDefault();
+              submit();
+            }
+          }}
         />
-        <Button disabled={disabled || sending || (!body.trim() && !attachment)} onClick={submit}>
+        <Button
+          type="button"
+          size="icon"
+          className="mb-0.5 shrink-0 rounded-full bg-emerald-600 hover:bg-emerald-700"
+          disabled={disabled || sending || (!body.trim() && !attachment)}
+          onClick={submit}
+          aria-label="Enviar mensagem"
+        >
           <Send className="size-4" />
         </Button>
       </div>

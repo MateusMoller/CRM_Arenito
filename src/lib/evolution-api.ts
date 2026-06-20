@@ -25,14 +25,24 @@ function getEvolutionConfig(): EvolutionConfig {
 
 async function evolutionRequest<T>(path: string, options: EvolutionRequestOptions = {}) {
   const config = getEvolutionConfig();
-  const res = await fetch(`${config.baseUrl}${path}`, {
-    method: options.method ?? "GET",
-    headers: {
-      "Content-Type": "application/json",
-      apikey: config.apiKey,
-    },
-    body: options.body ? JSON.stringify(options.body) : undefined,
-  });
+  const url = `${config.baseUrl}${path}`;
+  let res: Response;
+
+  try {
+    res = await fetch(url, {
+      method: options.method ?? "GET",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: config.apiKey,
+      },
+      body: options.body ? JSON.stringify(options.body) : undefined,
+    });
+  } catch (error) {
+    throw new Error(
+      `Nao foi possivel conectar na Evolution API em ${config.baseUrl}. Verifique se o container da Evolution esta rodando e se EVOLUTION_API_URL aponta para a porta correta.`,
+      { cause: error },
+    );
+  }
 
   const text = await res.text();
   let payload: unknown = null;
@@ -46,6 +56,17 @@ async function evolutionRequest<T>(path: string, options: EvolutionRequestOption
 
   if (!res.ok) {
     const detail = typeof payload === "string" ? payload : JSON.stringify(payload);
+    const contentType = res.headers.get("content-type") ?? "";
+    const receivedHtml =
+      contentType.includes("text/html") ||
+      detail.trimStart().toLowerCase().startsWith("<!doctype html");
+
+    if (receivedHtml) {
+      throw new Error(
+        `A URL configurada para Evolution API (${config.baseUrl}) respondeu HTML com status ${res.status}. Isso normalmente indica porta/servico incorreto. Use a porta da Evolution, nao a porta do EnterpriseDB/Postgres.`,
+      );
+    }
+
     throw new Error(`Evolution API erro ${res.status}: ${detail.slice(0, 200)}`);
   }
 
@@ -53,7 +74,7 @@ async function evolutionRequest<T>(path: string, options: EvolutionRequestOption
 }
 
 export function getEvolutionInstanceName() {
-  return getEvolutionConfig().instance;
+  return process.env.EVOLUTION_INSTANCE || "default";
 }
 
 export async function connectEvolutionInstance() {
@@ -116,6 +137,68 @@ export async function sendEvolutionMedia(input: {
       },
     },
   );
+}
+
+export type EvolutionHistoryMessage = {
+  id?: string;
+  key?: {
+    id?: string;
+    fromMe?: boolean;
+    remoteJid?: string;
+    remoteJidAlt?: string;
+  };
+  pushName?: string | null;
+  profileName?: string | null;
+  profilePictureUrl?: string | null;
+  profilePicUrl?: string | null;
+  picture?: string | null;
+  messageType?: string;
+  messageTimestamp?: number;
+  message?: {
+    conversation?: string;
+    extendedTextMessage?: { text?: string };
+    imageMessage?: {
+      caption?: string;
+      mimetype?: string;
+      fileLength?: number | string;
+      mediaKey?: string;
+      url?: string;
+    };
+    audioMessage?: {
+      mimetype?: string;
+      fileLength?: number | string;
+      mediaKey?: string;
+      url?: string;
+    };
+    documentMessage?: {
+      title?: string;
+      fileName?: string;
+      caption?: string;
+      mimetype?: string;
+      fileLength?: number | string;
+      mediaKey?: string;
+      url?: string;
+    };
+  };
+};
+
+export async function fetchEvolutionMessages(limit = 100) {
+  const { instance } = getEvolutionConfig();
+  return evolutionRequest<{
+    messages?: {
+      total?: number;
+      pages?: number;
+      currentPage?: number;
+      records?: EvolutionHistoryMessage[];
+    };
+  }>(`/chat/findMessages/${encodeURIComponent(instance)}`, {
+    method: "POST",
+    body: {
+      where: {},
+      page: 1,
+      offset: limit,
+    },
+  });
 }
 
 export type EvolutionSessionStatus = "connected" | "reconnecting" | "disconnected" | "failed";

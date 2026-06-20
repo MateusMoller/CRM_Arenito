@@ -37,6 +37,11 @@ type EvolutionWebhookPayload = {
       };
     };
     pushName?: string;
+    profileName?: string;
+    profilePictureUrl?: string;
+    profilePicUrl?: string;
+    picture?: string;
+    avatar?: string;
   };
 };
 
@@ -115,6 +120,10 @@ function getInboundMessage(payload: EvolutionWebhookPayload) {
   return null;
 }
 
+function hasServiceRoleKey() {
+  return Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
+}
+
 // Evolution API webhook: receives incoming WhatsApp messages.
 // Configure Evolution to send a shared secret in x-whatsapp-webhook-secret.
 export const Route = createFileRoute("/api/public/webhooks/whatsapp")({
@@ -125,7 +134,6 @@ export const Route = createFileRoute("/api/public/webhooks/whatsapp")({
           return new Response("unauthorized", { status: 401 });
         }
 
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         let payload: EvolutionWebhookPayload;
         try {
           payload = (await request.json()) as EvolutionWebhookPayload;
@@ -139,6 +147,14 @@ export const Route = createFileRoute("/api/public/webhooks/whatsapp")({
         const inbound = getInboundMessage(payload);
 
         if (!remoteJid || fromMe || !inbound) return new Response("ignored");
+        if (!hasServiceRoleKey()) {
+          console.warn(
+            "[WhatsApp webhook] SUPABASE_SERVICE_ROLE_KEY ausente; mensagem recebida sera importada pela sincronizacao autenticada do chat.",
+          );
+          return new Response("service role not configured", { status: 202 });
+        }
+
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
         if (externalId) {
           const { data: existing } = await supabaseAdmin
@@ -155,6 +171,13 @@ export const Route = createFileRoute("/api/public/webhooks/whatsapp")({
         const conversation = await findOrCreateConversation({
           phone,
           displayName: payload.data?.pushName ?? null,
+          profileName: payload.data?.profileName ?? null,
+          profilePictureUrl:
+            payload.data?.profilePictureUrl ??
+            payload.data?.profilePicUrl ??
+            payload.data?.picture ??
+            payload.data?.avatar ??
+            null,
           providerChatId: remoteJid,
         });
 

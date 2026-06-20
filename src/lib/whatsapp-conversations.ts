@@ -1,44 +1,101 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Json } from "@/integrations/supabase/types";
+import { sanitizeWhatsappContactName } from "@/lib/whatsapp-contact-identity";
 import { normalizeWhatsappPhone } from "@/lib/whatsapp-format";
 import { sanitizeAttachmentInput, type WhatsappAttachmentInput } from "@/lib/whatsapp-media";
+
+type WhatsappDbClient = typeof supabaseAdmin;
+
+function isMissingProfileColumnError(error: unknown) {
+  const message = String((error as { message?: string; code?: string })?.message ?? error);
+  const code = String((error as { code?: string })?.code ?? "");
+  return (
+    code === "PGRST204" ||
+    code === "42703" ||
+    message.includes("profile_name") ||
+    message.includes("profile_picture_url")
+  );
+}
 
 export async function findOrCreateConversation(input: {
   phone: string;
   displayName?: string | null;
+  profileName?: string | null;
+  profilePictureUrl?: string | null;
   providerChatId?: string | null;
+  db?: WhatsappDbClient;
 }) {
+  const db = input.db ?? supabaseAdmin;
   const normalizedPhone = normalizeWhatsappPhone(input.phone);
-  const { data: existing, error } = await supabaseAdmin
+  const displayName = sanitizeWhatsappContactName(input.displayName, normalizedPhone);
+  const profileName = sanitizeWhatsappContactName(input.profileName, normalizedPhone);
+  const profilePictureUrl = input.profilePictureUrl?.trim() || null;
+  const { data: existing, error } = await db
     .from("conversations")
     .select("*")
     .eq("normalized_phone", normalizedPhone)
     .maybeSingle();
   if (error) throw error;
   if (existing) {
-    const { data } = await supabaseAdmin
+    const update = {
+      display_name: displayName || existing.display_name,
+      profile_name: profileName || existing.profile_name,
+      profile_picture_url: profilePictureUrl || existing.profile_picture_url,
+      provider_chat_id: input.providerChatId || existing.provider_chat_id,
+    };
+    let { data, error: updateError } = await db
       .from("conversations")
-      .update({
-        display_name: input.displayName || existing.display_name,
-        provider_chat_id: input.providerChatId || existing.provider_chat_id,
-      })
+      .update(update)
       .eq("id", existing.id)
       .select("*")
       .single();
+    if (updateError && isMissingProfileColumnError(updateError)) {
+      const retry = await db
+        .from("conversations")
+        .update({
+          display_name: displayName || existing.display_name,
+          provider_chat_id: input.providerChatId || existing.provider_chat_id,
+        })
+        .eq("id", existing.id)
+        .select("*")
+        .single();
+      data = retry.data;
+      updateError = retry.error;
+    }
+    if (updateError) throw updateError;
+    if (!data) throw new Error("Nao foi possivel atualizar a conversa WhatsApp.");
     return data ?? existing;
   }
 
-  const { data, error: insertError } = await supabaseAdmin
+  const insert = {
+    phone: normalizedPhone,
+    normalized_phone: normalizedPhone,
+    display_name: displayName,
+    profile_name: profileName,
+    profile_picture_url: profilePictureUrl,
+    provider_chat_id: input.providerChatId ?? null,
+  };
+  let { data, error: insertError } = await db
     .from("conversations")
-    .insert({
-      phone: normalizedPhone,
-      normalized_phone: normalizedPhone,
-      display_name: input.displayName ?? null,
-      provider_chat_id: input.providerChatId ?? null,
-    })
+    .insert(insert)
     .select("*")
     .single();
+  if (insertError && isMissingProfileColumnError(insertError)) {
+    const retry = await db
+      .from("conversations")
+      .insert({
+        phone: normalizedPhone,
+        normalized_phone: normalizedPhone,
+        display_name: displayName,
+        provider_chat_id: input.providerChatId ?? null,
+      })
+      .select("*")
+      .single();
+    data = retry.data;
+    insertError = retry.error;
+  }
   if (insertError) throw insertError;
+  if (!data) throw new Error("Nao foi possivel criar a conversa WhatsApp.");
   return data;
 }
 
@@ -52,9 +109,12 @@ export async function createMessageWithAttachment(input: {
   sentBy?: string | null;
   providerPayload?: Json;
   attachment?: WhatsappAttachmentInput | null;
+  createdAt?: string | null;
+  db?: WhatsappDbClient;
 }) {
+  const db = input.db ?? supabaseAdmin;
   const messageType = input.messageType ?? "text";
-  const { data: message, error } = await supabaseAdmin
+  const { data: message, error } = await db
     .from("messages")
     .insert({
       conversation_id: input.conversationId,
@@ -65,6 +125,7 @@ export async function createMessageWithAttachment(input: {
       external_id: input.externalId ?? null,
       sent_by: input.sentBy ?? null,
       provider_payload: input.providerPayload ?? null,
+      created_at: input.createdAt ?? undefined,
     })
     .select("*")
     .single();
@@ -72,7 +133,7 @@ export async function createMessageWithAttachment(input: {
 
   let attachment = null;
   if (input.attachment && messageType !== "text") {
-    const { data, error: attachmentError } = await supabaseAdmin
+    const { data, error: attachmentError } = await db
       .from("message_attachments")
       .insert({ message_id: message.id, ...sanitizeAttachmentInput(input.attachment) })
       .select("*")
@@ -81,10 +142,10 @@ export async function createMessageWithAttachment(input: {
     attachment = data;
   }
 
-  await supabaseAdmin
+  await db
     .from("conversations")
     .update({
-      last_message_at: new Date().toISOString(),
+      last_message_at: input.createdAt ?? new Date().toISOString(),
       last_message_preview:
         input.body || input.attachment?.caption || input.attachment?.fileName || "",
       last_message_type: messageType,
@@ -92,12 +153,12 @@ export async function createMessageWithAttachment(input: {
     .eq("id", input.conversationId);
 
   if (input.direction === "in") {
-    const { data: conv } = await supabaseAdmin
+    const { data: conv } = await db
       .from("conversations")
       .select("unread_count")
       .eq("id", input.conversationId)
       .single();
-    await supabaseAdmin
+    await db
       .from("conversations")
       .update({ unread_count: Number(conv?.unread_count ?? 0) + 1 })
       .eq("id", input.conversationId);
@@ -111,7 +172,9 @@ export async function updateMessageStatus(input: {
   status: "sent" | "failed";
   externalId?: string | null;
   failureReason?: string | null;
+  db?: WhatsappDbClient;
 }) {
+  const db = input.db ?? supabaseAdmin;
   const update: {
     status: "sent" | "failed";
     external_id?: string | null;
@@ -132,7 +195,7 @@ export async function updateMessageStatus(input: {
           failed_at: new Date().toISOString(),
           failure_reason: input.failureReason ?? "Falha ao enviar mensagem.",
         };
-  const { data, error } = await supabaseAdmin
+  const { data, error } = await db
     .from("messages")
     .update(update)
     .eq("id", input.messageId)

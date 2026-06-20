@@ -20,6 +20,8 @@ export type Database = {
           linked_at: string | null;
           normalized_phone: string;
           phone: string;
+          profile_name: string | null;
+          profile_picture_url: string | null;
           provider_chat_id: string | null;
           unread_count: number;
         };
@@ -34,6 +36,8 @@ export type Database = {
           linked_at?: string | null;
           normalized_phone: string;
           phone: string;
+          profile_name?: string | null;
+          profile_picture_url?: string | null;
           provider_chat_id?: string | null;
           unread_count?: number;
         };
@@ -48,6 +52,8 @@ export type Database = {
           linked_at?: string | null;
           normalized_phone?: string;
           phone?: string;
+          profile_name?: string | null;
+          profile_picture_url?: string | null;
           provider_chat_id?: string | null;
           unread_count?: number;
         };
