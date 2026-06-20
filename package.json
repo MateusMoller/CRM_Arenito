@@ -7,10 +7,10 @@
     "node": ">=24.16.0 <25"
   },
   "scripts": {
-    "dev": "node --env-file=.env --env-file=.env.local ./node_modules/vite/bin/vite.js dev --host 0.0.0.0 --port 5173 --strictPort",
-    "build": "node --env-file=.env --env-file=.env.local ./node_modules/vite/bin/vite.js build",
-    "build:dev": "node --env-file=.env --env-file=.env.local ./node_modules/vite/bin/vite.js build --mode development",
-    "preview": "node --env-file=.env --env-file=.env.local ./node_modules/vite/bin/vite.js preview",
+    "dev": "node --env-file-if-exists=.env --env-file-if-exists=.env.local ./node_modules/vite/bin/vite.js dev --host 0.0.0.0 --port 5173 --strictPort",
+    "build": "node --env-file-if-exists=.env --env-file-if-exists=.env.local ./node_modules/vite/bin/vite.js build",
+    "build:dev": "node --env-file-if-exists=.env --env-file-if-exists=.env.local ./node_modules/vite/bin/vite.js build --mode development",
+    "preview": "node --env-file-if-exists=.env --env-file-if-exists=.env.local ./node_modules/vite/bin/vite.js preview",
     "typecheck": "tsc --noEmit",
     "check:deploy": "npm run typecheck && npm run lint && npm run build",
     "lint": "eslint .",
