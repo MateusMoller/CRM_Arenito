@@ -124,8 +124,8 @@ function hasServiceRoleKey() {
   return Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
 }
 
-// Evolution API webhook: receives incoming WhatsApp messages.
-// Configure Evolution to send a shared secret in x-whatsapp-webhook-secret.
+// WhatsApp provider webhook: receives incoming WhatsApp messages.
+// Configure the provider to send a shared secret in x-whatsapp-webhook-secret.
 export const Route = createFileRoute("/api/public/webhooks/whatsapp")({
   server: {
     handlers: {

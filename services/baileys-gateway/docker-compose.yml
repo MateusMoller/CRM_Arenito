@@ -1,0 +1,16 @@
+services:
+  baileys-gateway:
+    build: .
+    container_name: arenito_baileys_gateway
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8082:8080"
+    env_file:
+      - .env
+    volumes:
+      - baileys_auth:/app/auth
+      - baileys_data:/app/data
+
+volumes:
+  baileys_auth:
+  baileys_data:

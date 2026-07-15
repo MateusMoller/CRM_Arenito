@@ -25,7 +25,7 @@ function makeDisconnectedSession(instanceName: string) {
     instance_name: instanceName,
     status: "disconnected" as const,
     phone: null,
-    provider: "evolution_api",
+    provider: process.env.BAILEYS_API_URL ? "baileys_gateway" : "evolution_api",
     connected_at: null,
     disconnected_at: null,
     last_error: null,
@@ -62,6 +62,7 @@ async function ensureSession(db: AuthenticatedSupabase, userId?: string) {
     .insert({
       instance_name: instanceName,
       status: "disconnected",
+      provider: process.env.BAILEYS_API_URL ? "baileys_gateway" : "evolution_api",
       updated_by: userId ?? null,
     })
     .select("*")

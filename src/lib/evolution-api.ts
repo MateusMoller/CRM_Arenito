@@ -10,13 +10,13 @@ type EvolutionRequestOptions = {
 };
 
 function getEvolutionConfig(): EvolutionConfig {
-  const baseUrl = process.env.EVOLUTION_API_URL;
-  const apiKey = process.env.EVOLUTION_API_KEY;
-  const instance = process.env.EVOLUTION_INSTANCE;
+  const baseUrl = process.env.BAILEYS_API_URL || process.env.EVOLUTION_API_URL;
+  const apiKey = process.env.BAILEYS_API_KEY || process.env.EVOLUTION_API_KEY;
+  const instance = process.env.BAILEYS_INSTANCE || process.env.EVOLUTION_INSTANCE;
 
   if (!baseUrl || !apiKey || !instance) {
     throw new Error(
-      "Integracao WhatsApp nao configurada. Defina EVOLUTION_API_URL, EVOLUTION_API_KEY e EVOLUTION_INSTANCE.",
+      "Integracao WhatsApp nao configurada. Defina BAILEYS_API_URL, BAILEYS_API_KEY e BAILEYS_INSTANCE.",
     );
   }
 
@@ -39,7 +39,7 @@ async function evolutionRequest<T>(path: string, options: EvolutionRequestOption
     });
   } catch (error) {
     throw new Error(
-      `Nao foi possivel conectar na Evolution API em ${config.baseUrl}. Verifique se o container da Evolution esta rodando e se EVOLUTION_API_URL aponta para a porta correta.`,
+      `Nao foi possivel conectar no provedor WhatsApp em ${config.baseUrl}. Verifique se o gateway Baileys esta rodando e se BAILEYS_API_URL aponta para a porta correta.`,
       { cause: error },
     );
   }
@@ -63,18 +63,18 @@ async function evolutionRequest<T>(path: string, options: EvolutionRequestOption
 
     if (receivedHtml) {
       throw new Error(
-        `A URL configurada para Evolution API (${config.baseUrl}) respondeu HTML com status ${res.status}. Isso normalmente indica porta/servico incorreto. Use a porta da Evolution, nao a porta do EnterpriseDB/Postgres.`,
+        `A URL configurada para o provedor WhatsApp (${config.baseUrl}) respondeu HTML com status ${res.status}. Isso normalmente indica porta/servico incorreto. Use a porta do gateway Baileys.`,
       );
     }
 
-    throw new Error(`Evolution API erro ${res.status}: ${detail.slice(0, 200)}`);
+    throw new Error(`Provedor WhatsApp erro ${res.status}: ${detail.slice(0, 200)}`);
   }
 
   return payload as T;
 }
 
 export function getEvolutionInstanceName() {
-  return process.env.EVOLUTION_INSTANCE || "default";
+  return process.env.BAILEYS_INSTANCE || process.env.EVOLUTION_INSTANCE || "default";
 }
 
 export async function connectEvolutionInstance() {
