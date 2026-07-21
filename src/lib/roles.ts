@@ -53,7 +53,7 @@ export async function getCurrentUserRole(): Promise<AppRole> {
   const { data, error } = await supabase
     .from("profiles")
     .select("role")
-    .eq("id", userData.user.id)
+    .or(`id.eq.${userData.user.id},user_id.eq.${userData.user.id}`)
     .maybeSingle();
 
   if (error || !data?.role) return COLLABORATOR_ROLE;

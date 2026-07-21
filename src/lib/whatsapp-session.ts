@@ -14,7 +14,11 @@ type AuthenticatedSupabase = SupabaseClient<Database>;
 type WhatsappSessionStatus = Database["public"]["Enums"]["whatsapp_session_status"];
 
 async function requireAdmin(db: AuthenticatedSupabase, userId: string) {
-  const { data, error } = await db.from("profiles").select("role").eq("id", userId).maybeSingle();
+  const { data, error } = await db
+    .from("profiles")
+    .select("role")
+    .or(`id.eq.${userId},user_id.eq.${userId}`)
+    .maybeSingle();
   if (error) throw error;
   if (data?.role !== "ADMIN") throw new Error("Apenas ADMIN pode gerenciar a sessao WhatsApp.");
 }
