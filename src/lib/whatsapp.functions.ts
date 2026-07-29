@@ -3,31 +3,23 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   fetchEvolutionMessages,
-  sendEvolutionMedia,
-  sendEvolutionText,
   type EvolutionHistoryMessage,
 } from "@/lib/evolution-api";
 import {
   createMessageWithAttachment,
   findOrCreateConversation,
-  updateMessageStatus,
+  purgeWhatsappConversation,
 } from "@/lib/whatsapp-conversations";
-import { extractPhoneFromJid, normalizeWhatsappPhone } from "@/lib/whatsapp-format";
-import { whatsappAttachmentInputSchema } from "@/lib/whatsapp-media";
-
-const sendSchema = z.object({
-  conversationId: z.string().uuid(),
-  phone: z.string().min(5),
-  body: z.string().trim().optional().default(""),
-  messageType: z.enum(["text", "image", "audio", "document"]).default("text"),
-  attachment: whatsappAttachmentInputSchema.optional().nullable(),
-});
+import { extractPhoneFromJid } from "@/lib/whatsapp-format";
+import {
+  getIgnoredWhatsappPhones,
+  getWhatsappRecordPhones,
+  shouldIgnoreWhatsappRecord,
+} from "@/lib/whatsapp-privacy-filter";
+import { sendWhatsappMessageForUser, whatsappSendSchema } from "@/lib/whatsapp-send-service";
 
 type WhatsappDbClient = NonNullable<Parameters<typeof createMessageWithAttachment>[0]["db"]>;
-
-function getProviderMessageId(result: { key?: { id?: string }; id?: string } | null | undefined) {
-  return result?.key?.id ?? result?.id ?? null;
-}
+const WHATSAPP_HISTORY_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 function getHistoryMessageContent(record: EvolutionHistoryMessage) {
   const message = record.message;
@@ -89,6 +81,11 @@ function getHistoryMessageDate(record: EvolutionHistoryMessage) {
   return new Date(record.messageTimestamp * 1000).toISOString();
 }
 
+function isWithinHistoryWindow(record: EvolutionHistoryMessage) {
+  if (!record.messageTimestamp) return false;
+  return Date.now() - record.messageTimestamp * 1000 <= WHATSAPP_HISTORY_WINDOW_MS;
+}
+
 function getHistoryProfilePicture(record: EvolutionHistoryMessage) {
   return (
     record.profilePictureUrl ??
@@ -101,62 +98,13 @@ function getHistoryProfilePicture(record: EvolutionHistoryMessage) {
 
 export const sendWhatsappMessage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => sendSchema.parse(input))
+  .inputValidator((input: unknown) => whatsappSendSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const db = context.supabase as WhatsappDbClient;
-    if (data.messageType === "text" && !data.body.trim()) {
-      throw new Error("Informe a mensagem.");
-    }
-    if (
-      data.messageType !== "text" &&
-      !data.attachment?.externalUrl &&
-      !data.attachment?.storagePath
-    ) {
-      throw new Error("Informe o anexo da mensagem.");
-    }
-
-    const pending = await createMessageWithAttachment({
-      conversationId: data.conversationId,
-      direction: "out",
-      body: data.body,
-      messageType: data.messageType,
-      status: "pending",
-      sentBy: context.userId,
-      attachment: data.attachment ?? null,
-      db,
+    return sendWhatsappMessageForUser({
+      db: context.supabase as WhatsappDbClient,
+      userId: context.userId,
+      data,
     });
-
-    try {
-      const phone = normalizeWhatsappPhone(data.phone);
-      const result =
-        data.messageType === "text"
-          ? await sendEvolutionText({ phone, body: data.body.trim() })
-          : await sendEvolutionMedia({
-              phone,
-              mediaType: data.messageType,
-              mediaUrl: data.attachment?.externalUrl || data.attachment?.storagePath || "",
-              caption: data.attachment?.caption || data.body || null,
-              fileName: data.attachment?.fileName || null,
-            });
-
-      const message = await updateMessageStatus({
-        messageId: pending.message.id,
-        status: "sent",
-        externalId: getProviderMessageId(result),
-        db,
-      });
-      return { message, attachment: pending.attachment };
-    } catch (error) {
-      const failureReason =
-        error instanceof Error ? error.message : "Nao foi possivel enviar via WhatsApp.";
-      const message = await updateMessageStatus({
-        messageId: pending.message.id,
-        status: "failed",
-        failureReason,
-        db,
-      });
-      throw new Error(failureReason, { cause: { message, attachment: pending.attachment } });
-    }
   });
 
 export const syncWhatsappHistory = createServerFn({ method: "POST" })
@@ -169,64 +117,102 @@ export const syncWhatsappHistory = createServerFn({ method: "POST" })
       .parse(input ?? {}),
   )
   .handler(async ({ data, context }) => {
-    const db = context.supabase as WhatsappDbClient;
-    const result = await fetchEvolutionMessages(data.limit);
-    const records = result.messages?.records ?? [];
-    let imported = 0;
-    let ignored = 0;
+    return syncWhatsappHistoryForUser(context.supabase as WhatsappDbClient, data.limit);
+  });
 
-    for (const record of records.slice().reverse()) {
-      const externalId = record.key?.id ?? record.id ?? null;
-      if (!externalId) {
-        ignored++;
-        continue;
-      }
+export const purgeIgnoredWhatsappConversations = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    return purgeIgnoredWhatsappConversationsForUser(context.supabase as WhatsappDbClient);
+  });
 
-      const { data: existing } = await db
-        .from("messages")
-        .select("id")
-        .eq("external_id", externalId)
-        .maybeSingle();
-      if (existing) {
-        ignored++;
-        continue;
-      }
+export async function syncWhatsappHistoryForUser(db: WhatsappDbClient, limit: number) {
+  const result = await fetchEvolutionMessages(limit);
+  const records = result.messages?.records ?? [];
+  let imported = 0;
+  let ignored = 0;
 
+  for (const record of records.slice().reverse()) {
+    if (!isWithinHistoryWindow(record)) {
+      ignored++;
+      continue;
+    }
+
+    if (shouldIgnoreWhatsappRecord(record)) {
       const remoteJid = record.key?.remoteJidAlt ?? record.key?.remoteJid ?? "";
-      const phone = extractPhoneFromJid(remoteJid);
-      const content = getHistoryMessageContent(record);
-      if (!phone || !content) {
-        ignored++;
-        continue;
-      }
-
-      const conversation = await findOrCreateConversation({
-        phone,
-        displayName: record.key?.fromMe ? null : (record.pushName ?? null),
-        profileName: record.key?.fromMe ? null : (record.profileName ?? null),
-        profilePictureUrl: getHistoryProfilePicture(record),
+      await purgeWhatsappConversation({
+        phone: extractPhoneFromJid(remoteJid),
         providerChatId: remoteJid,
         db,
       });
-
-      await createMessageWithAttachment({
-        conversationId: conversation.id,
-        direction: record.key?.fromMe ? "out" : "in",
-        body: content.body,
-        messageType: content.messageType,
-        status: record.key?.fromMe ? "sent" : "received",
-        externalId,
-        providerPayload: record,
-        attachment: content.attachment,
-        createdAt: getHistoryMessageDate(record),
-        db,
-      });
-      imported++;
+      for (const phone of getWhatsappRecordPhones(record)) {
+        await purgeWhatsappConversation({ phone, db });
+      }
+      ignored++;
+      continue;
     }
 
-    return {
-      imported,
-      ignored,
-      totalAvailable: result.messages?.total ?? records.length,
-    };
-  });
+    const externalId = record.key?.id ?? record.id ?? null;
+    if (!externalId) {
+      ignored++;
+      continue;
+    }
+
+    const { data: existing } = await db
+      .from("messages")
+      .select("id")
+      .eq("external_id", externalId)
+      .maybeSingle();
+    if (existing) {
+      ignored++;
+      continue;
+    }
+
+    const remoteJid = record.key?.remoteJidAlt ?? record.key?.remoteJid ?? "";
+    const phone = extractPhoneFromJid(remoteJid);
+    const content = getHistoryMessageContent(record);
+    if (!phone || !content) {
+      ignored++;
+      continue;
+    }
+
+    const conversation = await findOrCreateConversation({
+      phone,
+      displayName: record.key?.fromMe ? null : (record.pushName ?? null),
+      profileName: record.key?.fromMe ? null : (record.profileName ?? null),
+      profilePictureUrl: getHistoryProfilePicture(record),
+      providerChatId: remoteJid,
+      db,
+    });
+
+    await createMessageWithAttachment({
+      conversationId: conversation.id,
+      direction: record.key?.fromMe ? "out" : "in",
+      body: content.body,
+      messageType: content.messageType,
+      status: record.key?.fromMe ? "sent" : "received",
+      externalId,
+      providerPayload: record,
+      attachment: content.attachment,
+      createdAt: getHistoryMessageDate(record),
+      db,
+    });
+    imported++;
+  }
+
+  return {
+    imported,
+    ignored,
+    totalAvailable: result.messages?.total ?? records.length,
+  };
+}
+
+export async function purgeIgnoredWhatsappConversationsForUser(db: WhatsappDbClient) {
+  let deleted = 0;
+
+  for (const phone of getIgnoredWhatsappPhones()) {
+    deleted += await purgeWhatsappConversation({ phone, db });
+  }
+
+  return { deleted };
+}

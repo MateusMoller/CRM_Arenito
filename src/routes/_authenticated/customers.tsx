@@ -9,6 +9,8 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import {
+  formatCustomerDocument,
+  getCustomerDocumentType,
   formatCustomerAddress,
   getCustomerSaveErrorMessage,
   type CustomerFormValues,
@@ -33,7 +35,9 @@ function Customers() {
           [
             `name.ilike.%${q}%`,
             `phone.ilike.%${q}%`,
+            `cpf.ilike.%${q}%`,
             `email.ilike.%${q}%`,
+            `acquisition_source.ilike.%${q}%`,
             `address_street.ilike.%${q}%`,
             `address_neighborhood.ilike.%${q}%`,
             `address_city.ilike.%${q}%`,
@@ -75,7 +79,7 @@ function Customers() {
         <div className="relative mb-4">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Buscar por nome, telefone, e-mail ou endereco..."
+            placeholder="Buscar por nome, CPF/CNPJ, telefone, origem ou endereco..."
             className="pl-9"
             value={q}
             onChange={(event) => setQ(event.target.value)}
@@ -99,6 +103,17 @@ function Customers() {
                   <p className="text-sm text-muted-foreground">
                     {customer.phone || customer.email || "Sem contato"}
                   </p>
+                  <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                    {customer.cpf && (
+                      <span>
+                        {getCustomerDocumentType(customer.cpf)}:{" "}
+                        {formatCustomerDocument(customer.cpf)}
+                      </span>
+                    )}
+                    {customer.acquisition_source && (
+                      <span>Origem: {customer.acquisition_source}</span>
+                    )}
+                  </div>
                   {address && (
                     <p className="mt-1 flex items-start gap-1 text-sm text-muted-foreground">
                       <MapPin className="mt-0.5 size-3.5 shrink-0" />

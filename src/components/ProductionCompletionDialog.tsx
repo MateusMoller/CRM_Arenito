@@ -1,11 +1,18 @@
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { completeProductionOrder } from "@/lib/production";
+import { CheckCircle2, Factory, PackageCheck } from "lucide-react";
 
 export function ProductionCompletionDialog({
   open,
@@ -22,6 +29,12 @@ export function ProductionCompletionDialog({
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const shortage = Math.max(0, (productionOrder?.reserved_qty ?? 0) - producedQty);
+
+  useEffect(() => {
+    if (!open || !productionOrder) return;
+    setProducedQty(productionOrder.planned_qty);
+    setNotes("");
+  }, [open, productionOrder]);
 
   async function submit() {
     if (!productionOrder) return;
@@ -46,12 +59,37 @@ export function ProductionCompletionDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Concluir producao</DialogTitle>
+          <DialogTitle className="flex items-center gap-2">
+            <span className="grid size-8 place-items-center rounded-md bg-primary/10 text-primary">
+              <CheckCircle2 className="size-4" />
+            </span>
+            Concluir produção
+          </DialogTitle>
+          <DialogDescription>
+            Confirme o resultado final para distribuir as reservas e registrar o excedente.
+          </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
+          <div className="grid grid-cols-2 divide-x rounded-md border bg-muted/20 text-center">
+            <div className="px-3 py-3">
+              <Factory className="mx-auto mb-1 size-4 text-muted-foreground" />
+              <p className="text-xl font-semibold tabular-nums">
+                {productionOrder?.planned_qty ?? 0}
+              </p>
+              <p className="text-xs text-muted-foreground">Planejado</p>
+            </div>
+            <div className="px-3 py-3">
+              <PackageCheck className="mx-auto mb-1 size-4 text-muted-foreground" />
+              <p className="text-xl font-semibold tabular-nums">
+                {productionOrder?.reserved_qty ?? 0}
+              </p>
+              <p className="text-xs text-muted-foreground">Reservado</p>
+            </div>
+          </div>
           <div className="space-y-2">
-            <Label>Quantidade produzida</Label>
+            <Label htmlFor="completed-production-qty">Quantidade produzida</Label>
             <Input
+              id="completed-production-qty"
               type="number"
               min={0}
               value={producedQty}
@@ -65,8 +103,13 @@ export function ProductionCompletionDialog({
             </div>
           )}
           <div className="space-y-2">
-            <Label>Observacoes</Label>
-            <Textarea value={notes} onChange={(event) => setNotes(event.target.value)} />
+            <Label htmlFor="completed-production-notes">Observações finais</Label>
+            <Textarea
+              id="completed-production-notes"
+              placeholder="Registre perdas, ajustes ou observações do lote"
+              value={notes}
+              onChange={(event) => setNotes(event.target.value)}
+            />
           </div>
           <Button className="w-full" onClick={submit} disabled={saving}>
             {saving ? "Concluindo..." : "Confirmar conclusao"}

@@ -2,7 +2,17 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { z } from "zod";
-import { ArrowLeft, Edit, Mail, MapPin, MessageSquare, Phone, Plus } from "lucide-react";
+import {
+  ArrowLeft,
+  Edit,
+  IdCard,
+  Mail,
+  MapPin,
+  MessageSquare,
+  Phone,
+  Plus,
+  Target,
+} from "lucide-react";
 import { toast } from "sonner";
 import { CustomerDialog } from "@/components/CustomerDialog";
 import { Badge } from "@/components/ui/badge";
@@ -12,12 +22,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { NewOrderDialog } from "@/components/NewOrderDialog";
 import {
   formatCurrency,
+  formatCustomerDocument,
   formatCustomerAddress,
-  formatFreightEstimate,
   getCustomerSaveErrorMessage,
   type CustomerFormValues,
 } from "@/lib/customer";
 import { STATUS_LABELS } from "@/lib/order-status";
+import { formatPaymentMethod, formatPaymentStatus } from "@/lib/payment";
 
 const searchSchema = z.object({
   fromChat: z.string().optional(),
@@ -96,6 +107,10 @@ function CustomerDetail() {
           <h1 className="break-words text-2xl font-semibold sm:text-3xl">{customer.name}</h1>
           <div className="mt-2 flex flex-col gap-1 text-sm text-muted-foreground sm:flex-row sm:flex-wrap sm:gap-4">
             <span className="inline-flex items-center gap-1">
+              <IdCard className="size-4" />
+              {formatCustomerDocument(customer.cpf)}
+            </span>
+            <span className="inline-flex items-center gap-1">
               <Phone className="size-4" />
               {customer.phone || "Sem telefone"}
             </span>
@@ -132,6 +147,16 @@ function CustomerDetail() {
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="p-5">
           <div className="mb-3 flex items-center gap-2">
+            <Target className="size-4 text-muted-foreground" />
+            <h2 className="font-semibold">Captacao</h2>
+          </div>
+          <p className="break-words text-sm text-muted-foreground">
+            {customer.acquisition_source || "Origem nao informada."}
+          </p>
+        </Card>
+
+        <Card className="p-5">
+          <div className="mb-3 flex items-center gap-2">
             <MapPin className="size-4 text-muted-foreground" />
             <h2 className="font-semibold">Endereco</h2>
           </div>
@@ -139,25 +164,6 @@ function CustomerDetail() {
             <p className="break-words text-sm text-muted-foreground">{address}</p>
           ) : (
             <p className="text-sm text-muted-foreground">Nenhum endereco cadastrado.</p>
-          )}
-        </Card>
-
-        <Card className="p-5">
-          <h2 className="font-semibold">Frete estimado</h2>
-          <p className="mt-3 text-2xl font-semibold">
-            {formatFreightEstimate(customer.freight_estimate)}
-          </p>
-          {customer.freight_notes ? (
-            <p className="mt-2 text-sm text-muted-foreground">{customer.freight_notes}</p>
-          ) : (
-            <p className="mt-2 text-sm text-muted-foreground">
-              Nenhuma observacao de frete cadastrada.
-            </p>
-          )}
-          {customer.freight_updated_at && (
-            <p className="mt-2 text-xs text-muted-foreground">
-              Atualizado em {new Date(customer.freight_updated_at).toLocaleString("pt-BR")}
-            </p>
           )}
         </Card>
 
@@ -184,10 +190,23 @@ function CustomerDetail() {
                   #{order.id.slice(0, 8)} | {new Date(order.created_at).toLocaleString("pt-BR")}
                 </div>
                 <div className="flex items-center gap-3">
+                  <Badge variant={order.payment_paid ? "default" : "outline"}>
+                    {formatPaymentStatus(order.payment_paid)}
+                  </Badge>
                   <Badge variant="secondary">{STATUS_LABELS[order.status]}</Badge>
                   <span className="font-semibold">{formatCurrency(order.total)}</span>
                 </div>
               </div>
+              <p className="mb-2 text-xs text-muted-foreground">
+                Pagamento: {formatPaymentMethod(order.payment_method)}
+              </p>
+              {order.freight_amount !== null && (
+                <p className="mb-2 text-xs text-muted-foreground">
+                  Frete: {formatCurrency(order.freight_amount)}
+                  {order.freight_notes ? ` | ${order.freight_notes}` : ""}
+                  {order.freight_location ? ` | Entrega: ${order.freight_location}` : ""}
+                </p>
+              )}
               <ul className="space-y-0.5 text-sm text-muted-foreground">
                 {order.order_items?.map(
                   (

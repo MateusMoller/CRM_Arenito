@@ -13,14 +13,25 @@ import {
 type AuthenticatedSupabase = SupabaseClient<Database>;
 type WhatsappSessionStatus = Database["public"]["Enums"]["whatsapp_session_status"];
 
+async function getUserProfileId(db: AuthenticatedSupabase, userId: string) {
+  const { data, error } = await db
+    .from("profiles")
+    .select("id")
+    .or(`id.eq.${userId},user_id.eq.${userId}`)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.id ?? null;
+}
+
 async function requireAdmin(db: AuthenticatedSupabase, userId: string) {
   const { data, error } = await db
     .from("profiles")
-    .select("role")
+    .select("id, role")
     .or(`id.eq.${userId},user_id.eq.${userId}`)
     .maybeSingle();
   if (error) throw error;
   if (data?.role !== "ADMIN") throw new Error("Apenas ADMIN pode gerenciar a sessao WhatsApp.");
+  return data.id;
 }
 
 function makeDisconnectedSession(instanceName: string) {
@@ -51,7 +62,7 @@ async function getExistingSession(db: AuthenticatedSupabase) {
   return data ?? makeDisconnectedSession(instanceName);
 }
 
-async function ensureSession(db: AuthenticatedSupabase, userId?: string) {
+async function ensureSession(db: AuthenticatedSupabase, profileId?: string | null) {
   const instanceName = getEvolutionInstanceName();
   const { data: existing, error } = await db
     .from("whatsapp_sessions")
@@ -67,7 +78,7 @@ async function ensureSession(db: AuthenticatedSupabase, userId?: string) {
       instance_name: instanceName,
       status: "disconnected",
       provider: process.env.BAILEYS_API_URL ? "baileys_gateway" : "evolution_api",
-      updated_by: userId ?? null,
+      updated_by: profileId ?? null,
     })
     .select("*")
     .single();
@@ -76,7 +87,8 @@ async function ensureSession(db: AuthenticatedSupabase, userId?: string) {
 }
 
 async function syncProviderState(db: AuthenticatedSupabase, userId?: string) {
-  const session = await ensureSession(db, userId);
+  const profileId = userId ? await getUserProfileId(db, userId) : null;
+  const session = await ensureSession(db, profileId);
   try {
     const state = await fetchEvolutionConnectionState();
     const providerState =
@@ -110,7 +122,7 @@ async function syncProviderState(db: AuthenticatedSupabase, userId?: string) {
         disconnected_at:
           status === "disconnected" || status === "failed" ? new Date().toISOString() : null,
         last_error: null,
-        updated_by: userId ?? null,
+        updated_by: profileId,
       })
       .eq("id", session.id)
       .select("*")
@@ -124,7 +136,7 @@ async function syncProviderState(db: AuthenticatedSupabase, userId?: string) {
       .update({
         status: "failed",
         last_error: message,
-        updated_by: userId ?? null,
+        updated_by: profileId,
       })
       .eq("id", session.id)
       .select("*")
@@ -136,24 +148,28 @@ async function syncProviderState(db: AuthenticatedSupabase, userId?: string) {
 export const getWhatsappSession = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const session = await syncProviderState(context.supabase, context.userId);
-    const { data: latestAttempt } = session.id
-      ? await context.supabase
-          .from("whatsapp_qr_attempts")
-          .select("*")
-          .eq("session_id", session.id)
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle()
-      : { data: null };
-    return { session, latestAttempt };
+    return getWhatsappSessionForUser(context.supabase, context.userId);
   });
+
+export async function getWhatsappSessionForUser(db: AuthenticatedSupabase, userId: string) {
+  const session = await syncProviderState(db, userId);
+  const { data: latestAttempt } = session.id
+    ? await db
+        .from("whatsapp_qr_attempts")
+        .select("*")
+        .eq("session_id", session.id)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle()
+    : { data: null };
+  return { session, latestAttempt };
+}
 
 export const startWhatsappQrConnection = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await requireAdmin(context.supabase, context.userId);
-    const session = await ensureSession(context.supabase, context.userId);
+    const profileId = await requireAdmin(context.supabase, context.userId);
+    const session = await ensureSession(context.supabase, profileId);
     await context.supabase
       .from("whatsapp_qr_attempts")
       .update({ status: "cancelled" })
@@ -176,7 +192,7 @@ export const startWhatsappQrConnection = createServerFn({ method: "POST" })
         pairing_code: pairingCode,
         expires_at: expiresAt,
         attempt_count: count,
-        created_by: context.userId,
+        created_by: profileId,
       })
       .select("*")
       .single();
@@ -188,7 +204,7 @@ export const startWhatsappQrConnection = createServerFn({ method: "POST" })
         status: "qr_pending",
         last_qr_at: new Date().toISOString(),
         last_error: qrPayload || pairingCode ? null : "Provider nao retornou QR Code.",
-        updated_by: context.userId,
+        updated_by: profileId,
       })
       .eq("id", session.id)
       .select("*")
@@ -201,8 +217,8 @@ export const startWhatsappQrConnection = createServerFn({ method: "POST" })
 export const disconnectWhatsappSession = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await requireAdmin(context.supabase, context.userId);
-    const session = await ensureSession(context.supabase, context.userId);
+    const profileId = await requireAdmin(context.supabase, context.userId);
+    const session = await ensureSession(context.supabase, profileId);
     try {
       await logoutEvolutionInstance();
     } catch {
@@ -230,7 +246,7 @@ export const disconnectWhatsappSession = createServerFn({ method: "POST" })
         last_qr_at: null,
         last_error: null,
         phone: null,
-        updated_by: context.userId,
+        updated_by: profileId,
       })
       .eq("id", session.id)
       .select("*")

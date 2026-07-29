@@ -13,13 +13,14 @@ export type ProductRow = Tables<"products"> & {
 export type ProductFormValues = {
   name: string;
   unitMeasureId: string;
-  price: number;
+  pricePf: number;
+  pricePj: number;
   imageFile: File | null;
   imagePath?: string | null;
 };
 
 export function validateProductImage(file: File | null) {
-  if (!file) return "Selecione uma imagem do produto.";
+  if (!file) return null;
   if (!PRODUCT_IMAGE_TYPES.includes(file.type)) {
     return "Use uma imagem JPG, PNG ou WebP.";
   }
@@ -29,22 +30,19 @@ export function validateProductImage(file: File | null) {
   return null;
 }
 
-export function validateProductForm(values: ProductFormValues, requireImage: boolean) {
+export function validateProductForm(values: ProductFormValues) {
   const errors: Partial<Record<keyof ProductFormValues, string>> = {};
 
   if (!values.name.trim()) errors.name = "Informe o nome do produto.";
   if (!values.unitMeasureId) errors.unitMeasureId = "Selecione a unidade de medida.";
-  if (!Number.isFinite(values.price) || values.price <= 0) {
-    errors.price = "Informe um valor maior que zero.";
+  if (!Number.isFinite(values.pricePf) || values.pricePf <= 0) {
+    errors.pricePf = "Informe um valor PF maior que zero.";
   }
-
-  if (requireImage) {
-    const imageError = validateProductImage(values.imageFile);
-    if (imageError) errors.imageFile = imageError;
-  } else if (values.imageFile) {
-    const imageError = validateProductImage(values.imageFile);
-    if (imageError) errors.imageFile = imageError;
+  if (!Number.isFinite(values.pricePj) || values.pricePj <= 0) {
+    errors.pricePj = "Informe um valor PJ maior que zero.";
   }
+  const imageError = validateProductImage(values.imageFile);
+  if (imageError) errors.imageFile = imageError;
 
   return errors;
 }
@@ -90,4 +88,13 @@ export function formatUnitPrice(
   });
   const unitLabel = unit?.code || unit?.name || "un";
   return `${formatted}/${unitLabel}`;
+}
+
+export function getProductPriceForDocument(
+  product: Pick<ProductRow, "price" | "price_pf" | "price_pj">,
+  document: string | null | undefined,
+) {
+  const documentLength = document?.replace(/\D/g, "").length ?? 0;
+  if (documentLength === 14) return Number(product.price_pj);
+  return Number(product.price_pf ?? product.price);
 }

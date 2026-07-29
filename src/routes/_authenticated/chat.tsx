@@ -22,9 +22,8 @@ import { WhatsappMessageThread } from "@/components/WhatsappMessageThread";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { getCurrentUserRole } from "@/lib/roles";
-import { sendWhatsappMessage, syncWhatsappHistory } from "@/lib/whatsapp.functions";
 import { normalizeWhatsappPhone } from "@/lib/whatsapp-format";
-import { getWhatsappSession } from "@/lib/whatsapp-session";
+import { isIgnoredWhatsappPhoneValue } from "@/lib/whatsapp-privacy-filter";
 import { cn } from "@/lib/utils";
 
 const searchSchema = z.object({
@@ -33,6 +32,26 @@ const searchSchema = z.object({
 });
 
 const db = supabase as any;
+
+async function whatsappApi<T>(path: string, options: RequestInit = {}) {
+  const { data: sessionData } = await supabase.auth.getSession();
+  const token = sessionData.session?.access_token;
+  if (!token) throw new Error("Sessao expirada. Entre novamente.");
+
+  const response = await fetch(path, {
+    ...options,
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${token}`,
+      ...options.headers,
+    },
+  });
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(payload?.error ?? "Operacao WhatsApp falhou.");
+  }
+  return (await response.json()) as T;
+}
 
 export const Route = createFileRoute("/_authenticated/chat")({
   head: () => ({ meta: [{ title: "Chat WhatsApp - GestaoPro" }] }),
@@ -68,7 +87,15 @@ function Chat() {
 
   const { data: sessionState, refetch: refetchSession } = useQuery({
     queryKey: ["whatsapp-session"],
-    queryFn: () => getWhatsappSession(),
+    queryFn: () =>
+      whatsappApi<{
+        session?: { status: string; last_error?: string | null; updated_at?: string | null } | null;
+        latestAttempt?: {
+          qr_payload?: string | null;
+          pairing_code?: string | null;
+          expires_at?: string | null;
+        } | null;
+      }>("/api/whatsapp/session", { method: "GET" }),
     refetchInterval: 5000,
   });
 
@@ -84,7 +111,11 @@ function Chat() {
         )
         .order("last_message_at", { ascending: false });
       if (error) throw error;
-      return (data ?? []) as WhatsappConversation[];
+      return ((data ?? []) as WhatsappConversation[]).filter(
+        (conversation) =>
+          !isIgnoredWhatsappPhoneValue(conversation.phone) &&
+          !isIgnoredWhatsappPhoneValue(conversation.normalized_phone),
+      );
     },
     refetchInterval: 4000,
   });
@@ -103,6 +134,27 @@ function Chat() {
       qc.invalidateQueries({ queryKey: ["messages", activeId] }),
     ]);
   }
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const result = await whatsappApi<{ deleted: number }>("/api/whatsapp/purge-ignored", {
+          method: "POST",
+          body: "{}",
+        });
+        if (!cancelled && result.deleted > 0) {
+          await qc.invalidateQueries({ queryKey: ["conversations"] });
+          await qc.invalidateQueries({ queryKey: ["messages", activeId] });
+        }
+      } catch {
+        // The sync flow will try again; the UI should not block while opening chat.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeId, qc]);
 
   useEffect(() => {
     if (!conversations) return;
@@ -206,7 +258,14 @@ function Chat() {
       if (running || cancelled) return;
       running = true;
       try {
-        const result = await syncWhatsappHistory({ data: { limit: 50 } });
+        await whatsappApi<{ deleted: number }>("/api/whatsapp/purge-ignored", {
+          method: "POST",
+          body: "{}",
+        });
+        const result = await whatsappApi<{ imported: number }>("/api/whatsapp/sync", {
+          method: "POST",
+          body: JSON.stringify({ limit: 500 }),
+        });
         if (!cancelled && result.imported > 0) {
           qc.invalidateQueries({ queryKey: ["conversations"] });
           qc.invalidateQueries({ queryKey: ["messages", activeId] });
@@ -231,8 +290,9 @@ function Chat() {
     setSending(true);
     shouldStickToBottomRef.current = true;
     try {
-      await sendWhatsappMessage({
-        data: {
+      await whatsappApi("/api/whatsapp/send", {
+        method: "POST",
+        body: JSON.stringify({
           conversationId: active.id,
           phone: active.phone,
           body: input.body,
@@ -247,7 +307,7 @@ function Chat() {
                 caption: input.body || null,
               }
             : null,
-        },
+        }),
       });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Nao foi possivel enviar mensagem");
@@ -272,7 +332,14 @@ function Chat() {
     }
     setSyncing(true);
     try {
-      const result = await syncWhatsappHistory({ data: { limit: 200 } });
+      await whatsappApi<{ deleted: number }>("/api/whatsapp/purge-ignored", {
+        method: "POST",
+        body: "{}",
+      });
+      const result = await whatsappApi<{ imported: number }>("/api/whatsapp/sync", {
+        method: "POST",
+        body: JSON.stringify({ limit: 500 }),
+      });
       toast.success(
         result.imported > 0
           ? `${result.imported} mensagens sincronizadas`

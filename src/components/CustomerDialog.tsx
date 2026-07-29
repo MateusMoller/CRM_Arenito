@@ -7,8 +7,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
   formatCustomerAddress,
-  hasAddressContext,
-  normalizeFreightEstimate,
+  getCustomerDocumentType,
+  normalizeCustomerDocument,
   type CustomerFormValues,
   type CustomerRow,
 } from "@/lib/customer";
@@ -23,7 +23,9 @@ type CustomerDialogProps = {
 type CustomerFormState = {
   name: string;
   phone: string;
+  cpf: string;
   email: string;
+  acquisition_source: string;
   address_street: string;
   address_number: string;
   address_complement: string;
@@ -31,15 +33,15 @@ type CustomerFormState = {
   address_city: string;
   address_state: string;
   address_postal_code: string;
-  freight_estimate: string;
-  freight_notes: string;
   notes: string;
 };
 
 const emptyForm: CustomerFormState = {
   name: "",
   phone: "",
+  cpf: "",
   email: "",
+  acquisition_source: "",
   address_street: "",
   address_number: "",
   address_complement: "",
@@ -47,8 +49,6 @@ const emptyForm: CustomerFormState = {
   address_city: "",
   address_state: "",
   address_postal_code: "",
-  freight_estimate: "",
-  freight_notes: "",
   notes: "",
 };
 
@@ -61,7 +61,7 @@ export function CustomerDialog({ open, onOpenChange, customer, onSubmit }: Custo
   const editing = Boolean(customer);
   const [form, setForm] = useState<CustomerFormState>(emptyForm);
   const [nameError, setNameError] = useState("");
-  const [freightError, setFreightError] = useState("");
+  const [cpfError, setCpfError] = useState("");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -69,7 +69,9 @@ export function CustomerDialog({ open, onOpenChange, customer, onSubmit }: Custo
     setForm({
       name: customer?.name ?? "",
       phone: customer?.phone ?? "",
+      cpf: customer?.cpf ?? "",
       email: customer?.email ?? "",
+      acquisition_source: customer?.acquisition_source ?? "",
       address_street: customer?.address_street ?? "",
       address_number: customer?.address_number ?? "",
       address_complement: customer?.address_complement ?? "",
@@ -77,12 +79,10 @@ export function CustomerDialog({ open, onOpenChange, customer, onSubmit }: Custo
       address_city: customer?.address_city ?? "",
       address_state: customer?.address_state ?? "",
       address_postal_code: customer?.address_postal_code ?? "",
-      freight_estimate: customer?.freight_estimate ? String(Number(customer.freight_estimate)) : "",
-      freight_notes: customer?.freight_notes ?? "",
       notes: customer?.notes ?? "",
     });
     setNameError("");
-    setFreightError("");
+    setCpfError("");
   }, [customer, open]);
 
   const addressPreview = useMemo(() => formatCustomerAddress(form), [form]);
@@ -98,14 +98,9 @@ export function CustomerDialog({ open, onOpenChange, customer, onSubmit }: Custo
       return;
     }
 
-    const freightEstimate = normalizeFreightEstimate(form.freight_estimate);
-    if (Number.isNaN(freightEstimate) || (freightEstimate !== null && freightEstimate <= 0)) {
-      setFreightError("Informe um frete estimado maior que zero ou deixe o campo em branco.");
-      return;
-    }
-
-    if (freightEstimate && !hasAddressContext(form) && !form.freight_notes.trim()) {
-      setFreightError("Informe um endereco ou uma observacao para contextualizar o frete.");
+    const cpf = normalizeCustomerDocument(form.cpf);
+    if (cpf === "") {
+      setCpfError("Informe um CPF com 11 digitos ou CNPJ com 14 digitos.");
       return;
     }
 
@@ -114,7 +109,9 @@ export function CustomerDialog({ open, onOpenChange, customer, onSubmit }: Custo
       const saved = await onSubmit({
         name: form.name.trim(),
         phone: clean(form.phone),
+        cpf,
         email: clean(form.email),
+        acquisition_source: clean(form.acquisition_source),
         address_street: clean(form.address_street),
         address_number: clean(form.address_number),
         address_complement: clean(form.address_complement),
@@ -122,8 +119,6 @@ export function CustomerDialog({ open, onOpenChange, customer, onSubmit }: Custo
         address_city: clean(form.address_city),
         address_state: clean(form.address_state),
         address_postal_code: clean(form.address_postal_code),
-        freight_estimate: freightEstimate,
-        freight_notes: clean(form.freight_notes),
         notes: clean(form.notes),
       });
       if (saved) onOpenChange(false);
@@ -162,12 +157,45 @@ export function CustomerDialog({ open, onOpenChange, customer, onSubmit }: Custo
             </div>
 
             <div className="space-y-2">
+              <Label htmlFor="customer-cpf">CPF/CNPJ</Label>
+              <Input
+                id="customer-cpf"
+                inputMode="numeric"
+                placeholder="Somente 11 ou 14 numeros"
+                maxLength={18}
+                value={form.cpf}
+                onChange={(event) => {
+                  setCpfError("");
+                  update("cpf", event.target.value);
+                }}
+              />
+              {cpfError && <p className="text-sm text-destructive">{cpfError}</p>}
+              {!cpfError && (
+                <p className="text-xs text-muted-foreground">
+                  {getCustomerDocumentType(form.cpf) === "CPF/CNPJ"
+                    ? "11 numeros para CPF ou 14 numeros para CNPJ."
+                    : `${getCustomerDocumentType(form.cpf)} identificado pela quantidade de numeros.`}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-2">
               <Label htmlFor="customer-email">E-mail</Label>
               <Input
                 id="customer-email"
                 type="email"
                 value={form.email}
                 onChange={(event) => update("email", event.target.value)}
+              />
+            </div>
+
+            <div className="space-y-2 sm:col-span-2">
+              <Label htmlFor="customer-acquisition-source">Origem de captacao</Label>
+              <Input
+                id="customer-acquisition-source"
+                placeholder="Ex.: Instagram, indicacao, site, visita, WhatsApp"
+                value={form.acquisition_source}
+                onChange={(event) => update("acquisition_source", event.target.value)}
               />
             </div>
           </div>
@@ -215,43 +243,6 @@ export function CustomerDialog({ open, onOpenChange, customer, onSubmit }: Custo
               onChange={(event) => update("address_postal_code", event.target.value)}
             />
             {addressPreview && <p className="text-xs text-muted-foreground">{addressPreview}</p>}
-          </div>
-
-          <div className="space-y-3 rounded-md border bg-muted/20 p-3">
-            <Label className="text-sm font-medium">Frete estimado</Label>
-            <div className="grid gap-3 sm:grid-cols-[180px_1fr]">
-              <div className="space-y-2">
-                <Label htmlFor="customer-freight">Valor</Label>
-                <Input
-                  id="customer-freight"
-                  inputMode="decimal"
-                  placeholder="0,00"
-                  value={form.freight_estimate}
-                  onChange={(event) => {
-                    setFreightError("");
-                    update("freight_estimate", event.target.value);
-                  }}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="customer-freight-notes">Observacao do frete</Label>
-                <Input
-                  id="customer-freight-notes"
-                  placeholder="Ex.: estimativa para entrega urbana"
-                  value={form.freight_notes}
-                  onChange={(event) => {
-                    setFreightError("");
-                    update("freight_notes", event.target.value);
-                  }}
-                />
-              </div>
-            </div>
-            {freightError && <p className="text-sm text-destructive">{freightError}</p>}
-            {form.freight_estimate && !hasAddressContext(form) && !form.freight_notes.trim() && (
-              <p className="text-xs text-muted-foreground">
-                Complete o endereco ou informe uma observacao para contextualizar o frete.
-              </p>
-            )}
           </div>
 
           <div className="space-y-2">

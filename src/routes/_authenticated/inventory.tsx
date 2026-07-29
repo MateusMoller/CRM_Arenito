@@ -1,35 +1,28 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { ChevronRight, Package } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { Plus, Package } from "lucide-react";
-import { toast } from "sonner";
+import { InventoryProductDialog } from "@/components/InventoryProductDialog";
+import { supabase } from "@/integrations/supabase/client";
+import { getCurrentUserRole, isAdminRole } from "@/lib/roles";
 
 export const Route = createFileRoute("/_authenticated/inventory")({
-  head: () => ({ meta: [{ title: "Estoque - GestãoPro" }] }),
+  head: () => ({ meta: [{ title: "Estoque - GestaoPro" }] }),
   component: Inventory,
 });
 
 function Inventory() {
   const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ name: "", sku: "", price: 0, stock_qty: 0 });
+  const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
 
   const { data: products } = useQuery({
     queryKey: ["products"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("products").select("*").order("name");
+      const { data, error } = await supabase
+        .from("products")
+        .select("*, unit_measure:unit_measures(name, code)")
+        .order("name");
       if (error) throw error;
       return data;
     },
@@ -41,128 +34,72 @@ function Inventory() {
       const { data, error } = await supabase
         .from("stock_movements")
         .select(
-          "id, movement_type, quantity, stock_delta, reserved_delta, created_at, product:products(name)",
+          "id, movement_type, quantity, stock_delta, reserved_delta, notes, created_at, product:products(id, name)",
         )
         .order("created_at", { ascending: false })
-        .limit(10);
+        .limit(50);
       if (error) throw error;
       return data;
     },
   });
 
-  async function handleCreate(e: React.FormEvent) {
-    e.preventDefault();
-    const { error } = await supabase.from("products").insert(form);
-    if (error) return toast.error(error.message);
-    toast.success("Produto criado");
-    setForm({ name: "", sku: "", price: 0, stock_qty: 0 });
-    setOpen(false);
-    qc.invalidateQueries({ queryKey: ["products"] });
-  }
+  const { data: role = "Colaborador" } = useQuery({
+    queryKey: ["current-user-role"],
+    queryFn: getCurrentUserRole,
+  });
 
-  async function adjustStock(id: string, delta: number) {
-    const p = products?.find((x) => x.id === id);
-    if (!p) return;
-    const next = p.stock_qty + delta;
-    if (next < p.reserved_qty) return toast.error("Estoque ficaria abaixo do reservado");
-    const { error } = await supabase.from("products").update({ stock_qty: next }).eq("id", id);
-    if (error) return toast.error(error.message);
-    qc.invalidateQueries({ queryKey: ["products"] });
-  }
+  const selectedProduct =
+    products?.find((product) => product.id === selectedProductId) ?? null;
 
   return (
-    <div className="p-8 space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">Estoque</h1>
-          <p className="text-muted-foreground">Produtos e disponibilidade</p>
-        </div>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild>
-            <Button>
-              <Plus className="size-4 mr-1" /> Novo produto
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Novo produto</DialogTitle>
-            </DialogHeader>
-            <form onSubmit={handleCreate} className="space-y-4">
-              <div className="space-y-2">
-                <Label>Nome *</Label>
-                <Input
-                  required
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>SKU</Label>
-                <Input
-                  value={form.sku}
-                  onChange={(e) => setForm({ ...form, sku: e.target.value })}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-2">
-                  <Label>Preço (R$)</Label>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    value={form.price}
-                    onChange={(e) => setForm({ ...form, price: Number(e.target.value) })}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label>Estoque inicial</Label>
-                  <Input
-                    type="number"
-                    value={form.stock_qty}
-                    onChange={(e) => setForm({ ...form, stock_qty: Number(e.target.value) })}
-                  />
-                </div>
-              </div>
-              <Button type="submit" className="w-full">
-                Salvar
-              </Button>
-            </form>
-          </DialogContent>
-        </Dialog>
+    <div className="space-y-6 p-4 sm:p-6 lg:p-8">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Estoque</h1>
+        <p className="text-sm text-muted-foreground">
+          Consulte produtos, disponibilidade e movimentacoes
+        </p>
       </div>
 
       <div className="grid gap-3">
-        {products?.map((p) => {
-          const avail = p.stock_qty - p.reserved_qty;
+        {products?.map((product) => {
+          const available = product.stock_qty - product.reserved_qty;
           return (
-            <Card key={p.id} className="p-4 flex items-center gap-4">
-              <div className="rounded-md bg-primary/10 text-primary p-3">
+            <Card
+              key={product.id}
+              role="button"
+              tabIndex={0}
+              className="flex cursor-pointer items-center gap-4 p-4 transition hover:border-primary/40 hover:bg-muted/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              onClick={() => setSelectedProductId(product.id)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  setSelectedProductId(product.id);
+                }
+              }}
+            >
+              <div className="rounded-md bg-primary/10 p-3 text-primary">
                 <Package className="size-5" />
               </div>
-              <div className="flex-1">
-                <p className="font-medium">{p.name}</p>
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium">{product.name}</p>
                 <p className="text-sm text-muted-foreground">
-                  {p.sku || "—"} • R$ {Number(p.price).toFixed(2)}
+                  {product.sku || "Sem SKU"} |{" "}
+                  {product.unit_measure?.code || product.unit_measure?.name || "un"}
                 </p>
               </div>
               <div className="text-right">
                 <p className="text-sm text-muted-foreground">
-                  Total: {p.stock_qty} • Reservado: {p.reserved_qty}
+                  Total: {product.stock_qty} | Reservado: {product.reserved_qty}
                 </p>
-                <p className={`font-semibold ${avail <= 0 ? "text-destructive" : "text-success"}`}>
-                  Disponível: {avail}
+                <p
+                  className={`font-semibold ${
+                    available <= 0 ? "text-destructive" : "text-success"
+                  }`}
+                >
+                  Disponivel: {available}
                 </p>
               </div>
-              <div className="flex gap-1">
-                <Button size="sm" variant="outline" onClick={() => adjustStock(p.id, -1)}>
-                  -
-                </Button>
-                <Button size="sm" variant="outline" onClick={() => adjustStock(p.id, +1)}>
-                  +
-                </Button>
-                <Button size="sm" variant="outline" onClick={() => adjustStock(p.id, +10)}>
-                  +10
-                </Button>
-              </div>
+              <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
             </Card>
           );
         })}
@@ -172,12 +109,12 @@ function Inventory() {
       </div>
 
       <Card className="p-5">
-        <h2 className="mb-3 font-semibold">Movimentos de estoque</h2>
+        <h2 className="mb-3 font-semibold">Movimentos recentes</h2>
         <div className="space-y-2">
           {(stockMovements ?? []).length === 0 && (
             <p className="text-sm text-muted-foreground">Nenhum movimento registrado.</p>
           )}
-          {stockMovements?.map((movement) => (
+          {stockMovements?.slice(0, 10).map((movement) => (
             <div
               key={movement.id}
               className="flex flex-col gap-1 border-b py-2 text-sm last:border-0 sm:flex-row sm:items-center sm:justify-between"
@@ -187,13 +124,27 @@ function Inventory() {
               </span>
               <span className="text-muted-foreground">
                 Qtd: {movement.quantity} | Estoque {movement.stock_delta >= 0 ? "+" : ""}
-                {movement.stock_delta} | Reservado {movement.reserved_delta >= 0 ? "+" : ""}
-                {movement.reserved_delta}
+                {movement.stock_delta}
               </span>
             </div>
           ))}
         </div>
       </Card>
+
+      <InventoryProductDialog
+        product={selectedProduct}
+        movements={stockMovements ?? []}
+        open={Boolean(selectedProduct)}
+        canEdit={isAdminRole(role)}
+        onOpenChange={(nextOpen) => !nextOpen && setSelectedProductId(null)}
+        onSaved={() => {
+          void Promise.all([
+            qc.invalidateQueries({ queryKey: ["products"] }),
+            qc.invalidateQueries({ queryKey: ["stock-movements"] }),
+            qc.invalidateQueries({ queryKey: ["dashboard"] }),
+          ]);
+        }}
+      />
     </div>
   );
 }

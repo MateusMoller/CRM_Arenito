@@ -38,7 +38,8 @@ export function ProductCatalogDialog({
   const editing = Boolean(product);
   const [name, setName] = useState("");
   const [unitMeasureId, setUnitMeasureId] = useState("");
-  const [price, setPrice] = useState("");
+  const [pricePf, setPricePf] = useState("");
+  const [pricePj, setPricePj] = useState("");
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -48,7 +49,8 @@ export function ProductCatalogDialog({
     if (!open) return;
     setName(product?.name ?? "");
     setUnitMeasureId(product?.unit_measure_id ?? "");
-    setPrice(product ? String(Number(product.price)) : "");
+    setPricePf(product ? String(Number(product.price_pf ?? product.price)) : "");
+    setPricePj(product ? String(Number(product.price_pj ?? product.price)) : "");
     setImageFile(null);
     setErrors({});
   }, [open, product]);
@@ -69,12 +71,13 @@ export function ProductCatalogDialog({
     const values: ProductSubmitValues = {
       name,
       unitMeasureId,
-      price: Number(price),
+      pricePf: Number(pricePf),
+      pricePj: Number(pricePj),
       imageFile,
       imagePath: product?.image_path ?? null,
       active: product?.active ?? true,
     };
-    const nextErrors = validateProductForm(values, !product?.image_path);
+    const nextErrors = validateProductForm(values);
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
       return;
@@ -99,7 +102,7 @@ export function ProductCatalogDialog({
         <form className="space-y-5" onSubmit={handleSubmit}>
           <div className="grid gap-4 sm:grid-cols-[180px_1fr]">
             <div className="space-y-2">
-              <Label>Imagem *</Label>
+              <Label>Imagem (opcional)</Label>
               <label className="flex aspect-square cursor-pointer flex-col items-center justify-center overflow-hidden rounded-md border border-dashed bg-muted/40 text-center text-sm text-muted-foreground transition hover:bg-muted">
                 {imagePreview ? (
                   <img
@@ -135,7 +138,7 @@ export function ProductCatalogDialog({
                 {errors.name && <p className="text-sm text-destructive">{errors.name}</p>}
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-3 sm:grid-cols-3">
                 <div className="space-y-2">
                   <Label>Unidade de medida *</Label>
                   <Select value={unitMeasureId} onValueChange={setUnitMeasureId}>
@@ -158,17 +161,31 @@ export function ProductCatalogDialog({
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="product-price">Valor por unidade *</Label>
+                  <Label htmlFor="product-price-pf">Valor PF *</Label>
                   <Input
-                    id="product-price"
+                    id="product-price-pf"
                     type="number"
                     min="0"
                     step="0.01"
-                    value={price}
-                    onChange={(event) => setPrice(event.target.value)}
+                    value={pricePf}
+                    onChange={(event) => setPricePf(event.target.value)}
                     placeholder="0,00"
                   />
-                  {errors.price && <p className="text-sm text-destructive">{errors.price}</p>}
+                  {errors.pricePf && <p className="text-sm text-destructive">{errors.pricePf}</p>}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="product-price-pj">Valor PJ *</Label>
+                  <Input
+                    id="product-price-pj"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={pricePj}
+                    onChange={(event) => setPricePj(event.target.value)}
+                    placeholder="0,00"
+                  />
+                  {errors.pricePj && <p className="text-sm text-destructive">{errors.pricePj}</p>}
                 </div>
               </div>
             </div>

@@ -19,6 +19,10 @@ import { Route as AuthenticatedDashboardRouteImport } from './routes/_authentica
 import { Route as AuthenticatedCustomersRouteImport } from './routes/_authenticated/customers'
 import { Route as AuthenticatedChatRouteImport } from './routes/_authenticated/chat'
 import { Route as AuthenticatedCatalogRouteImport } from './routes/_authenticated/catalog'
+import { Route as ApiWhatsappSyncRouteImport } from './routes/api/whatsapp/sync'
+import { Route as ApiWhatsappSessionRouteImport } from './routes/api/whatsapp/session'
+import { Route as ApiWhatsappSendRouteImport } from './routes/api/whatsapp/send'
+import { Route as ApiWhatsappPurgeIgnoredRouteImport } from './routes/api/whatsapp/purge-ignored'
 import { Route as AuthenticatedCustomersIdRouteImport } from './routes/_authenticated/customers_.$id'
 import { Route as ApiPublicWebhooksWhatsappRouteImport } from './routes/api/public/webhooks/whatsapp'
 
@@ -71,6 +75,26 @@ const AuthenticatedCatalogRoute = AuthenticatedCatalogRouteImport.update({
   path: '/catalog',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiWhatsappSyncRoute = ApiWhatsappSyncRouteImport.update({
+  id: '/api/whatsapp/sync',
+  path: '/api/whatsapp/sync',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWhatsappSessionRoute = ApiWhatsappSessionRouteImport.update({
+  id: '/api/whatsapp/session',
+  path: '/api/whatsapp/session',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWhatsappSendRoute = ApiWhatsappSendRouteImport.update({
+  id: '/api/whatsapp/send',
+  path: '/api/whatsapp/send',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWhatsappPurgeIgnoredRoute = ApiWhatsappPurgeIgnoredRouteImport.update({
+  id: '/api/whatsapp/purge-ignored',
+  path: '/api/whatsapp/purge-ignored',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedCustomersIdRoute =
   AuthenticatedCustomersIdRouteImport.update({
     id: '/customers_/$id',
@@ -95,6 +119,10 @@ export interface FileRoutesByFullPath {
   '/orders': typeof AuthenticatedOrdersRoute
   '/production': typeof AuthenticatedProductionRoute
   '/customers/$id': typeof AuthenticatedCustomersIdRoute
+  '/api/whatsapp/purge-ignored': typeof ApiWhatsappPurgeIgnoredRoute
+  '/api/whatsapp/send': typeof ApiWhatsappSendRoute
+  '/api/whatsapp/session': typeof ApiWhatsappSessionRoute
+  '/api/whatsapp/sync': typeof ApiWhatsappSyncRoute
   '/api/public/webhooks/whatsapp': typeof ApiPublicWebhooksWhatsappRoute
 }
 export interface FileRoutesByTo {
@@ -108,6 +136,10 @@ export interface FileRoutesByTo {
   '/orders': typeof AuthenticatedOrdersRoute
   '/production': typeof AuthenticatedProductionRoute
   '/customers/$id': typeof AuthenticatedCustomersIdRoute
+  '/api/whatsapp/purge-ignored': typeof ApiWhatsappPurgeIgnoredRoute
+  '/api/whatsapp/send': typeof ApiWhatsappSendRoute
+  '/api/whatsapp/session': typeof ApiWhatsappSessionRoute
+  '/api/whatsapp/sync': typeof ApiWhatsappSyncRoute
   '/api/public/webhooks/whatsapp': typeof ApiPublicWebhooksWhatsappRoute
 }
 export interface FileRoutesById {
@@ -123,6 +155,10 @@ export interface FileRoutesById {
   '/_authenticated/orders': typeof AuthenticatedOrdersRoute
   '/_authenticated/production': typeof AuthenticatedProductionRoute
   '/_authenticated/customers_/$id': typeof AuthenticatedCustomersIdRoute
+  '/api/whatsapp/purge-ignored': typeof ApiWhatsappPurgeIgnoredRoute
+  '/api/whatsapp/send': typeof ApiWhatsappSendRoute
+  '/api/whatsapp/session': typeof ApiWhatsappSessionRoute
+  '/api/whatsapp/sync': typeof ApiWhatsappSyncRoute
   '/api/public/webhooks/whatsapp': typeof ApiPublicWebhooksWhatsappRoute
 }
 export interface FileRouteTypes {
@@ -138,6 +174,10 @@ export interface FileRouteTypes {
     | '/orders'
     | '/production'
     | '/customers/$id'
+    | '/api/whatsapp/purge-ignored'
+    | '/api/whatsapp/send'
+    | '/api/whatsapp/session'
+    | '/api/whatsapp/sync'
     | '/api/public/webhooks/whatsapp'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -151,6 +191,10 @@ export interface FileRouteTypes {
     | '/orders'
     | '/production'
     | '/customers/$id'
+    | '/api/whatsapp/purge-ignored'
+    | '/api/whatsapp/send'
+    | '/api/whatsapp/session'
+    | '/api/whatsapp/sync'
     | '/api/public/webhooks/whatsapp'
   id:
     | '__root__'
@@ -165,6 +209,10 @@ export interface FileRouteTypes {
     | '/_authenticated/orders'
     | '/_authenticated/production'
     | '/_authenticated/customers_/$id'
+    | '/api/whatsapp/purge-ignored'
+    | '/api/whatsapp/send'
+    | '/api/whatsapp/session'
+    | '/api/whatsapp/sync'
     | '/api/public/webhooks/whatsapp'
   fileRoutesById: FileRoutesById
 }
@@ -172,6 +220,10 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  ApiWhatsappPurgeIgnoredRoute: typeof ApiWhatsappPurgeIgnoredRoute
+  ApiWhatsappSendRoute: typeof ApiWhatsappSendRoute
+  ApiWhatsappSessionRoute: typeof ApiWhatsappSessionRoute
+  ApiWhatsappSyncRoute: typeof ApiWhatsappSyncRoute
   ApiPublicWebhooksWhatsappRoute: typeof ApiPublicWebhooksWhatsappRoute
 }
 
@@ -247,6 +299,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCatalogRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/whatsapp/sync': {
+      id: '/api/whatsapp/sync'
+      path: '/api/whatsapp/sync'
+      fullPath: '/api/whatsapp/sync'
+      preLoaderRoute: typeof ApiWhatsappSyncRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/whatsapp/session': {
+      id: '/api/whatsapp/session'
+      path: '/api/whatsapp/session'
+      fullPath: '/api/whatsapp/session'
+      preLoaderRoute: typeof ApiWhatsappSessionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/whatsapp/send': {
+      id: '/api/whatsapp/send'
+      path: '/api/whatsapp/send'
+      fullPath: '/api/whatsapp/send'
+      preLoaderRoute: typeof ApiWhatsappSendRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/whatsapp/purge-ignored': {
+      id: '/api/whatsapp/purge-ignored'
+      path: '/api/whatsapp/purge-ignored'
+      fullPath: '/api/whatsapp/purge-ignored'
+      preLoaderRoute: typeof ApiWhatsappPurgeIgnoredRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/customers_/$id': {
       id: '/_authenticated/customers_/$id'
       path: '/customers/$id'
@@ -293,6 +373,10 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  ApiWhatsappPurgeIgnoredRoute: ApiWhatsappPurgeIgnoredRoute,
+  ApiWhatsappSendRoute: ApiWhatsappSendRoute,
+  ApiWhatsappSessionRoute: ApiWhatsappSessionRoute,
+  ApiWhatsappSyncRoute: ApiWhatsappSyncRoute,
   ApiPublicWebhooksWhatsappRoute: ApiPublicWebhooksWhatsappRoute,
 }
 export const routeTree = rootRouteImport

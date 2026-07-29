@@ -4,7 +4,7 @@ services:
     container_name: arenito_baileys_gateway
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8082:8080"
+      - "127.0.0.1:8082:8082"
     env_file:
       - .env
     volumes:

@@ -13,6 +13,7 @@ import {
 } from "@/lib/order-status";
 import { NewOrderDialog } from "@/components/NewOrderDialog";
 import { OrderTraceDialog } from "@/components/OrderTraceDialog";
+import { formatPaymentStatus } from "@/lib/payment";
 import { toast } from "sonner";
 
 type OrderCardItem = {
@@ -108,6 +109,27 @@ function OrdersBoard() {
                         <span>#{o.id.slice(0, 6)}</span>
                         <span>R$ {Number(o.total).toFixed(2)}</span>
                       </div>
+                      <div className="flex flex-wrap gap-1">
+                        <span
+                          className={
+                            o.payment_paid
+                              ? "rounded-full bg-success/20 px-2 py-0.5 text-[11px] text-success-foreground"
+                              : "rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground"
+                          }
+                        >
+                          {formatPaymentStatus(o.payment_paid)}
+                        </span>
+                        {o.payment_method && (
+                          <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+                            {o.payment_method}
+                          </span>
+                        )}
+                        {(o.freight_amount === null || !o.freight_location?.trim()) && (
+                          <span className="rounded-full bg-warning/15 px-2 py-0.5 text-[11px] text-warning">
+                            Frete pendente
+                          </span>
+                        )}
+                      </div>
                       <p className="font-medium text-sm">{o.customer?.name ?? "—"}</p>
                       <ul className="text-xs text-muted-foreground">
                         {o.order_items
@@ -168,6 +190,18 @@ function OrdersBoard() {
                           <Button
                             size="sm"
                             className="flex-1 h-7"
+                            disabled={
+                              !o.payment_paid ||
+                              o.freight_amount === null ||
+                              !o.freight_location?.trim()
+                            }
+                            title={
+                              !o.payment_paid
+                                ? "Confirme o pagamento antes de concluir"
+                                : o.freight_amount === null || !o.freight_location?.trim()
+                                ? "Informe o valor e o local do frete antes de concluir"
+                                : "Concluir entrega"
+                            }
                             onClick={(event) => {
                               event.stopPropagation();
                               void changeStatus(o.id, "entregue");

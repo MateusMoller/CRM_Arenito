@@ -167,6 +167,36 @@ export async function createMessageWithAttachment(input: {
   return { message, attachment };
 }
 
+export async function purgeWhatsappConversation(input: {
+  phone?: string | null;
+  providerChatId?: string | null;
+  db?: WhatsappDbClient;
+}) {
+  const db = input.db ?? supabaseAdmin;
+  const normalizedPhone = normalizeWhatsappPhone(input.phone);
+  let deleted = 0;
+
+  if (normalizedPhone) {
+    const { count, error } = await db
+      .from("conversations")
+      .delete({ count: "exact" })
+      .or(`normalized_phone.eq.${normalizedPhone},phone.eq.${normalizedPhone}`);
+    if (error) throw error;
+    deleted += count ?? 0;
+  }
+
+  if (input.providerChatId) {
+    const { count, error } = await db
+      .from("conversations")
+      .delete({ count: "exact" })
+      .eq("provider_chat_id", input.providerChatId);
+    if (error) throw error;
+    deleted += count ?? 0;
+  }
+
+  return deleted;
+}
+
 export async function updateMessageStatus(input: {
   messageId: string;
   status: "sent" | "failed";

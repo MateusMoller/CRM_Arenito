@@ -105,15 +105,12 @@ function Catalog() {
       return false;
     }
 
-    if (!imagePath) {
-      toast.error("Envie uma imagem para o produto.");
-      return false;
-    }
-
     const payload = {
       name: values.name.trim(),
       unit_measure_id: values.unitMeasureId,
-      price: values.price,
+      price: values.pricePf,
+      price_pf: values.pricePf,
+      price_pj: values.pricePj,
       image_path: imagePath,
       active: values.active,
     };
@@ -236,11 +233,19 @@ function Catalog() {
                         </p>
                       </div>
 
-                      <div>
-                        <p className="text-xs uppercase text-muted-foreground">Valor</p>
-                        <p className="text-lg font-semibold">
-                          {formatUnitPrice(product.price, product.unit_measure)}
-                        </p>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <p className="text-xs uppercase text-muted-foreground">Valor PF</p>
+                          <p className="font-semibold">
+                            {formatUnitPrice(product.price_pf, product.unit_measure)}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-xs uppercase text-muted-foreground">Valor PJ</p>
+                          <p className="font-semibold">
+                            {formatUnitPrice(product.price_pj, product.unit_measure)}
+                          </p>
+                        </div>
                       </div>
 
                       {isAdmin && (

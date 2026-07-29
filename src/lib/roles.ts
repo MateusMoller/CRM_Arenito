@@ -11,7 +11,7 @@ export function isAdminRole(role: AppRole | null | undefined) {
 }
 
 export function canCreateProductionOrder(role: AppRole | null | undefined) {
-  return isAdminRole(role);
+  return role === ADMIN_ROLE || role === COLLABORATOR_ROLE;
 }
 
 export function canCompleteProductionOrder(role: AppRole | null | undefined) {

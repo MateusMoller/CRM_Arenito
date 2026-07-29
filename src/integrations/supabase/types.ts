@@ -76,7 +76,9 @@ export type Database = {
           address_postal_code: string | null;
           address_state: string | null;
           address_street: string | null;
+          acquisition_source: string | null;
           created_at: string;
+          cpf: string | null;
           email: string | null;
           freight_estimate: number | null;
           freight_notes: string | null;
@@ -95,7 +97,9 @@ export type Database = {
           address_postal_code?: string | null;
           address_state?: string | null;
           address_street?: string | null;
+          acquisition_source?: string | null;
           created_at?: string;
+          cpf?: string | null;
           email?: string | null;
           freight_estimate?: number | null;
           freight_notes?: string | null;
@@ -114,7 +118,9 @@ export type Database = {
           address_postal_code?: string | null;
           address_state?: string | null;
           address_street?: string | null;
+          acquisition_source?: string | null;
           created_at?: string;
+          cpf?: string | null;
           email?: string | null;
           freight_estimate?: number | null;
           freight_notes?: string | null;
@@ -246,7 +252,9 @@ export type Database = {
           id: string;
           order_id: string;
           product_id: string;
+          production_required_qty: number;
           quantity: number;
+          stock_reserved_qty: number;
           unit_price: number;
         };
         Insert: {
@@ -254,7 +262,9 @@ export type Database = {
           id?: string;
           order_id: string;
           product_id: string;
+          production_required_qty?: number;
           quantity: number;
+          stock_reserved_qty?: number;
           unit_price?: number;
         };
         Update: {
@@ -262,7 +272,9 @@ export type Database = {
           id?: string;
           order_id?: string;
           product_id?: string;
+          production_required_qty?: number;
           quantity?: number;
+          stock_reserved_qty?: number;
           unit_price?: number;
         };
         Relationships: [
@@ -287,8 +299,14 @@ export type Database = {
           created_at: string;
           created_by: string | null;
           customer_id: string;
+          freight_amount: number | null;
+          freight_location: string | null;
+          freight_notes: string | null;
           id: string;
           notes: string | null;
+          payment_method: string | null;
+          payment_paid: boolean;
+          payment_updated_at: string | null;
           status: Database["public"]["Enums"]["order_status"];
           total: number;
           updated_at: string;
@@ -297,8 +315,14 @@ export type Database = {
           created_at?: string;
           created_by?: string | null;
           customer_id: string;
+          freight_amount?: number | null;
+          freight_location?: string | null;
+          freight_notes?: string | null;
           id?: string;
           notes?: string | null;
+          payment_method?: string | null;
+          payment_paid?: boolean;
+          payment_updated_at?: string | null;
           status?: Database["public"]["Enums"]["order_status"];
           total?: number;
           updated_at?: string;
@@ -307,8 +331,14 @@ export type Database = {
           created_at?: string;
           created_by?: string | null;
           customer_id?: string;
+          freight_amount?: number | null;
+          freight_location?: string | null;
+          freight_notes?: string | null;
           id?: string;
           notes?: string | null;
+          payment_method?: string | null;
+          payment_paid?: boolean;
+          payment_updated_at?: string | null;
           status?: Database["public"]["Enums"]["order_status"];
           total?: number;
           updated_at?: string;
@@ -384,8 +414,10 @@ export type Database = {
           completed_by: string | null;
           created_at: string;
           created_by: string | null;
+          due_date: string | null;
           id: string;
           notes: string | null;
+          op_number: number;
           planned_qty: number;
           produced_qty: number | null;
           product_id: string;
@@ -400,8 +432,10 @@ export type Database = {
           completed_by?: string | null;
           created_at?: string;
           created_by?: string | null;
+          due_date?: string | null;
           id?: string;
           notes?: string | null;
+          op_number?: number;
           planned_qty: number;
           produced_qty?: number | null;
           product_id: string;
@@ -416,8 +450,10 @@ export type Database = {
           completed_by?: string | null;
           created_at?: string;
           created_by?: string | null;
+          due_date?: string | null;
           id?: string;
           notes?: string | null;
+          op_number?: number;
           planned_qty?: number;
           produced_qty?: number | null;
           product_id?: string;
@@ -498,6 +534,8 @@ export type Database = {
           image_path: string | null;
           name: string;
           price: number;
+          price_pf: number;
+          price_pj: number;
           reserved_qty: number;
           sku: string | null;
           stock_qty: number;
@@ -511,6 +549,8 @@ export type Database = {
           image_path?: string | null;
           name: string;
           price?: number;
+          price_pf?: number;
+          price_pj?: number;
           reserved_qty?: number;
           sku?: string | null;
           stock_qty?: number;
@@ -524,6 +564,8 @@ export type Database = {
           image_path?: string | null;
           name?: string;
           price?: number;
+          price_pf?: number;
+          price_pj?: number;
           reserved_qty?: number;
           sku?: string | null;
           stock_qty?: number;
@@ -777,6 +819,14 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      adjust_inventory_stock: {
+        Args: {
+          p_new_quantity: number;
+          p_notes: string;
+          p_product_id: string;
+        };
+        Returns: undefined;
+      };
       get_order_item_reserved_stock: {
         Args: { p_order_item_id: string; p_quantity: number };
         Returns: number;

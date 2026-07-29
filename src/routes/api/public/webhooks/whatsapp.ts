@@ -2,8 +2,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   findOrCreateConversation,
   createMessageWithAttachment,
+  purgeWhatsappConversation,
 } from "@/lib/whatsapp-conversations";
 import { extractPhoneFromJid } from "@/lib/whatsapp-format";
+import { getWhatsappRecordPhones, shouldIgnoreWhatsappRecord } from "@/lib/whatsapp-privacy-filter";
 
 type EvolutionWebhookPayload = {
   event?: string;
@@ -146,6 +148,20 @@ export const Route = createFileRoute("/api/public/webhooks/whatsapp")({
         const externalId = payload.data?.key?.id ?? null;
         const inbound = getInboundMessage(payload);
 
+        if (shouldIgnoreWhatsappRecord(payload.data) || shouldIgnoreWhatsappRecord(payload)) {
+          if (hasServiceRoleKey()) {
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            await purgeWhatsappConversation({
+              phone: extractPhoneFromJid(remoteJid),
+              providerChatId: remoteJid,
+              db: supabaseAdmin,
+            });
+            for (const phone of getWhatsappRecordPhones(payload.data)) {
+              await purgeWhatsappConversation({ phone, db: supabaseAdmin });
+            }
+          }
+          return new Response("ignored");
+        }
         if (!remoteJid || fromMe || !inbound) return new Response("ignored");
         if (!hasServiceRoleKey()) {
           console.warn(

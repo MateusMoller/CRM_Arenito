@@ -1,5 +1,5 @@
 import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
+import { PackageCheck, Warehouse } from "lucide-react";
 
 export function ProductionOrderDetails({
   reservations,
@@ -21,42 +21,42 @@ export function ProductionOrderDetails({
   onOrderSelect?: (orderId: string) => void;
 }) {
   if (reservations.length === 0) {
-    return <p className="text-xs text-muted-foreground">Ordem para reposicao de estoque.</p>;
+    return (
+      <div className="flex items-center gap-2 rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
+        <Warehouse className="size-4" />
+        Produção destinada integralmente ao estoque
+      </div>
+    );
   }
 
   return (
     <div className="space-y-2">
       {reservations.map((reservation) => (
-        <Card
+        <button
+          type="button"
           key={reservation.id}
-          role={reservation.order_item?.order?.id ? "button" : undefined}
-          tabIndex={reservation.order_item?.order?.id ? 0 : undefined}
-          className="cursor-pointer p-2 transition hover:border-primary/50 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          disabled={!reservation.order_item?.order?.id}
+          className="w-full rounded-md border bg-background px-3 py-2 text-left transition hover:border-primary/40 hover:bg-muted/30 disabled:cursor-default disabled:opacity-100"
           onClick={(event) => {
             event.stopPropagation();
             const orderId = reservation.order_item?.order?.id;
             if (orderId) onOrderSelect?.(orderId);
           }}
-          onKeyDown={(event) => {
-            const orderId = reservation.order_item?.order?.id;
-            if (!orderId || (event.key !== "Enter" && event.key !== " ")) return;
-            event.preventDefault();
-            event.stopPropagation();
-            onOrderSelect?.(orderId);
-          }}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="min-w-0 truncate text-xs">
-              {reservation.order_item?.order?.customer?.name ?? "Cliente"} - #
-              {reservation.order_item?.order?.id.slice(0, 6)}
+            <span className="flex min-w-0 items-center gap-2 text-xs font-medium">
+              <PackageCheck className="size-3.5 shrink-0 text-muted-foreground" />
+              <span className="truncate">
+                {reservation.order_item?.order?.customer?.name ?? "Cliente"} · Pedido #
+                {reservation.order_item?.order?.id.slice(0, 6)}
+              </span>
             </span>
-            <Badge variant="secondary">{reservation.status}</Badge>
+            <Badge variant="secondary">{reservation.quantity} un.</Badge>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Reservado {reservation.quantity} | pronto {reservation.allocated_qty} | pendente{" "}
-            {reservation.pending_qty}
+          <p className="mt-1 pl-5.5 text-xs text-muted-foreground">
+            {reservation.allocated_qty} prontas · {reservation.pending_qty} pendentes
           </p>
-        </Card>
+        </button>
       ))}
     </div>
   );

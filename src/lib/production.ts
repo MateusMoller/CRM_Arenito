@@ -7,6 +7,7 @@ const db = supabase as any;
 export type ProductionOrderInput = {
   productId: string;
   plannedQty: number;
+  dueDate?: string | null;
   notes?: string | null;
   reservations: Array<{ orderItemId: string; quantity: number }>;
 };
@@ -26,6 +27,7 @@ export async function createProductionOrder(input: ProductionOrderInput) {
   if (!Number.isFinite(input.plannedQty) || input.plannedQty <= 0) {
     throw new Error("Informe uma quantidade planejada valida");
   }
+  if (!input.dueDate) throw new Error("Informe a data prevista da producao");
 
   const reservationTotal = input.reservations.reduce((sum, item) => sum + item.quantity, 0);
   if (reservationTotal > input.plannedQty) {
@@ -41,6 +43,7 @@ export async function createProductionOrder(input: ProductionOrderInput) {
     .insert({
       product_id: input.productId,
       planned_qty: input.plannedQty,
+      due_date: input.dueDate || null,
       notes: input.notes || null,
       status: "scheduled",
       created_by: user?.id ?? null,
@@ -93,6 +96,78 @@ export async function createProductionOrder(input: ProductionOrderInput) {
   });
 
   return order;
+}
+
+export async function updateProductionOrder(
+  productionOrderId: string,
+  input: ProductionOrderInput,
+) {
+  if (!input.productId) throw new Error("Selecione um produto");
+  if (!Number.isFinite(input.plannedQty) || input.plannedQty <= 0) {
+    throw new Error("Informe uma quantidade planejada valida");
+  }
+  if (!input.dueDate) throw new Error("Informe a data prevista da producao");
+
+  const reservationTotal = input.reservations.reduce((sum, item) => sum + item.quantity, 0);
+  if (reservationTotal > input.plannedQty) {
+    throw new Error("As reservas nao podem exceder a quantidade planejada");
+  }
+
+  const { data: current, error: currentError } = await db
+    .from("production_orders")
+    .select("status, stage")
+    .eq("id", productionOrderId)
+    .single();
+  if (currentError) throw currentError;
+  if (current.status === "completed" || current.status === "cancelled") {
+    throw new Error("Esta ordem nao pode mais ser editada");
+  }
+  if (current.stage !== "planejado") {
+    throw new Error("A ordem so pode ser editada durante o planejamento");
+  }
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const { error: updateError } = await db
+    .from("production_orders")
+    .update({
+      product_id: input.productId,
+      planned_qty: input.plannedQty,
+      due_date: input.dueDate || null,
+      notes: input.notes || null,
+    })
+    .eq("id", productionOrderId);
+  if (updateError) throw updateError;
+
+  const { error: deleteError } = await db
+    .from("production_reservations")
+    .delete()
+    .eq("production_order_id", productionOrderId);
+  if (deleteError) throw deleteError;
+
+  const rows = input.reservations
+    .filter((item) => item.orderItemId && item.quantity > 0)
+    .map((reservation) => ({
+      production_order_id: productionOrderId,
+      order_item_id: reservation.orderItemId,
+      quantity: reservation.quantity,
+      pending_qty: reservation.quantity,
+      created_by: user?.id ?? null,
+    }));
+  if (rows.length > 0) {
+    const { error: reservationError } = await db.from("production_reservations").insert(rows);
+    if (reservationError) throw reservationError;
+  }
+
+  await db.from("production_events").insert({
+    production_order_id: productionOrderId,
+    event_type: "adjusted",
+    quantity: input.plannedQty,
+    notes: "Planejamento da ordem atualizado",
+    created_by: user?.id ?? null,
+  });
 }
 
 export async function updateProductionStage(id: string, stage: ProductionStage) {
